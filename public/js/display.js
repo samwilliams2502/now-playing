@@ -73,12 +73,18 @@
       '<path d="M -46 12 A 46 46 0 0 1 46 12" fill="none" stroke="#f4e9d0" stroke-width="7"/></g>');
     g.push('<text class="lbl-ink lbl-title" font-family="NP Panel, Helvetica, sans-serif" font-size="17" letter-spacing="3.2" text-anchor="middle"><textPath href="#np-arc-top" xlink:href="#np-arc-top" startOffset="50%"></textPath></text>');
     g.push('<text class="lbl-ink lbl-artist" font-family="NP Display, Georgia, serif" font-style="italic" font-weight="500" font-size="25" text-anchor="middle"><textPath href="#np-arc-bot" xlink:href="#np-arc-bot" startOffset="50%"></textPath></text>');
-    g.push('<text class="lbl-ink" x="-62" y="8" font-family="NP Display, Georgia, serif" font-weight="900" font-size="30" text-anchor="middle">33⅓</text>');
-    g.push('<text class="lbl-ink" x="66" y="5" font-family="NP Panel, Helvetica, sans-serif" font-size="11" letter-spacing="2.5" text-anchor="middle">STEREO</text>');
+    g.push('<text class="lbl-ink lbl-rpm" x="-62" y="8" font-family="NP Display, Georgia, serif" font-weight="900" font-size="30" text-anchor="middle">33⅓</text>');
+    g.push('<text class="lbl-ink lbl-stereo" x="66" y="5" font-family="NP Panel, Helvetica, sans-serif" font-size="11" letter-spacing="2.5" text-anchor="middle">STEREO</text>');
     g.push('<text class="lbl-ink lbl-cat" x="0" y="52" font-family="NP Panel, Helvetica, sans-serif" font-size="10" letter-spacing="3" text-anchor="middle"></text>');
     g.push('<text class="lbl-ink lbl-side" x="0" y="78" font-family="NP Display, Georgia, serif" font-weight="900" font-size="24" text-anchor="middle"></text>');
     g.push('<circle r="168" fill="url(#np-lbl-shade)"/>');
     g.push('</g>');
+    // A 7" single's big centre hole with a yellow three-spoke 45 adapter in it
+    g.push('<g class="np-45" style="display:none">' +
+      '<circle r="62" fill="#1a1512"/><circle r="62" fill="none" stroke="rgba(0,0,0,.5)" stroke-width="3"/>' +
+      '<path d="M 0 -60 L 14 -20 L 52 30 L 18 22 L -18 22 L -52 30 L -14 -20 Z" fill="#e2a52a" stroke="#b37c14" stroke-width="2" stroke-linejoin="round"/>' +
+      '<circle r="26" fill="#e2a52a" stroke="#b37c14" stroke-width="2"/>' +
+      '<circle r="62" fill="none" stroke="#e2a52a" stroke-width="5" stroke-dasharray="30 35"/></g>');
     g.push('<circle r="9" fill="#cdb88e"/><circle r="9" fill="none" stroke="rgba(0,0,0,.4)" stroke-width="2"/>');
     g.push("</svg>");
     return g.join("");
@@ -225,6 +231,8 @@
       '<div class="np-disc-wrap"><div class="np-disc">' + recordSVG() + '</div><div class="np-sheen"></div></div>' +
       '<div class="np-sleeve"><div class="np-house on">' + houseSVG() + '</div><img class="a" alt=""><img class="b" alt=""><div class="np-wear"></div></div>' +
       '<div class="np-rest">' + restSVG() + '</div>' +
+      '<div class="np-speed"><span class="np-speed-l">Speed</span><div class="np-speed-sw">' +
+      '<button type="button" class="np-sp" data-rpm="33">33</button><button type="button" class="np-sp" data-rpm="45">45</button></div></div>' +
       '<div class="np-arm-base">' + armBaseSVG() + '</div>' +
       '<div class="np-arm">' + armSVG() + '</div>' +
       "</div>" +
@@ -290,6 +298,8 @@
     this.plays = [];
     this.lastFrame = 0;
     this.running = false;
+    this.rpm = 33;
+    try { if (localStorage.getItem("np.rpm") === "45") this.rpm = 45; } catch (e) {}
 
     var self = this;
     this.drawStripes();
@@ -301,11 +311,35 @@
       if (self.dragged) { self.dragged = false; return; }
       if (self.onRecordTap) self.onRecordTap();
     });
+    var sp = root.querySelectorAll(".np-sp");
+    for (var q = 0; q < sp.length; q++) sp[q].addEventListener("click", function (e) {
+      e.stopPropagation();
+      self.setRpm(this.getAttribute("data-rpm") === "45" ? 45 : 33);
+    });
+    this.setRpm(this.rpm, true);
     this.armDrag();
     this.tickClock();
     setInterval(function () { self.tickClock(); }, 20000);
     this.render(true);
   }
+
+  // 33⅓ or 45: the spin rate, the label (a 7" single gets the big hole and a 45 adapter) and the spine.
+  Display.prototype.setRpm = function (rpm, quiet) {
+    this.rpm = rpm === 45 ? 45 : 33;
+    var is45 = this.rpm === 45, root = this.root, lab = this.el.label;
+    try { localStorage.setItem("np.rpm", String(this.rpm)); } catch (e) {}
+    var sp = root.querySelectorAll(".np-sp");
+    for (var i = 0; i < sp.length; i++) sp[i].className = "np-sp" + (sp[i].getAttribute("data-rpm") === String(this.rpm) ? " on" : "");
+    root.querySelector(".np-45").style.display = is45 ? "" : "none";
+    lab.querySelector(".lbl-stripes").style.display = is45 ? "none" : "";
+    var r = lab.querySelector(".lbl-rpm");
+    r.textContent = is45 ? "45" : "33⅓";
+    r.setAttribute("x", is45 ? "-104" : "-62");
+    r.setAttribute("y", is45 ? "10" : "8");
+    lab.querySelector(".lbl-stereo").setAttribute("x", is45 ? "104" : "66");
+    lab.querySelector(".lbl-cat").setAttribute("y", is45 ? "92" : "52");
+    if (!quiet) { this.textKey = null; this.render(false); }
+  };
 
   // Swipe the tonearm onto the record to start a search, like dropping the needle.
   Display.prototype.armDrag = function () {
@@ -427,7 +461,7 @@
     var s = this.s, t = s.track;
     var w = { kicker: "", title: "", artist: "", meta: "", spine: "", label: null };
     var cat = s.playId ? "NP " + ("0000" + s.playId).slice(-4) : "NP ––––";
-    w.spine = "STEREO · 33⅓ · " + cat;
+    w.spine = "STEREO · " + (this.rpm === 45 ? "45" : "33⅓") + " · " + cat;
     if (s.state === "off") {
       w.kicker = "Power off";
       w.title = "Now Playing";
@@ -592,8 +626,8 @@
   Display.prototype.frame = function (ts) {
     var dt = this.lastFrame ? Math.min(0.1, (ts - this.lastFrame) / 1000) : 0.016;
     this.lastFrame = ts;
-    // 33 1/3 rpm = 200 degrees a second. Spin up over ~1.5 s, coast down over ~3 s.
-    var target = this.spinning() ? 200 : 0;
+    // 33 1/3 rpm = 200 degrees a second, 45 rpm = 270. Spin up over ~1.5 s, coast down over ~3 s.
+    var target = this.spinning() ? (this.rpm === 45 ? 270 : 200) : 0;
     var tau = target > this.omega ? 0.45 : 0.9;
     this.omega += (target - this.omega) * (1 - Math.exp(-dt / tau));
     if (target === 0 && this.omega < 0.4) this.omega = 0;
