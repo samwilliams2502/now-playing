@@ -25,6 +25,10 @@
 }
 
 html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: var(--paper); }
+/* If iOS (home-screen app, translucent status bar) leaves a strip below the fixed layout,
+   it shows the bottom of the hi-fi cabinet (wood, brushed metal, wood) rather than blank paper. */
+html.np-app { background: #5b3218 linear-gradient(90deg, #5b3218 0, #5b3218 4.5vh, #c9c5bb 4.5vh, #c9c5bb calc(100% - 4.5vh), #5b3218 calc(100% - 4.5vh)); }
+html.np-app body { background: transparent; }
 body { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 
 .np {
