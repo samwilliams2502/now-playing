@@ -21,7 +21,7 @@
   --brown: #5a321b;
   --olive: #6d6a2b;
   --vinyl: #131010;
-  --s: 47vh; /* sleeve size */
+  --s: 30vh; /* sleeve size: the turntable fills the left half in landscape */
 }
 
 html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: var(--paper); }
@@ -44,7 +44,7 @@ body { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent;
 .np-stripes { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
 
 /* ---------- stage ---------- */
-.np-stage { position: absolute; left: 12.5vh; right: 4vh; top: 7vh; bottom: 22vh; }
+.np-stage { position: absolute; left: 12.5vh; right: 4vh; top: 7vh; bottom: 19.6vh; }
 
 .np-deck {
   position: absolute; left: 0; top: 50%;
@@ -126,7 +126,7 @@ body { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent;
 /* ---------- words ---------- */
 .np-info {
   position: absolute; top: 50%; right: 4.5vh;
-  left: calc(var(--s) * 1.774);
+  left: calc(50vw - 11vh); /* the right half of the screen */
   -webkit-transform: translateY(-50%); transform: translateY(-50%);
 }
 .np-fade { -webkit-transition: opacity .7s ease, -webkit-transform .7s ease; transition: opacity .7s ease, transform .7s ease; }
@@ -169,9 +169,9 @@ body { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent;
 
 /* ---------- the hi-fi panel ---------- */
 .np-panel {
-  position: absolute; left: 0; right: 0; bottom: 2.6vh; height: 17.6vh;
+  position: absolute; left: 0; right: 0; bottom: 0; height: 17.6vh;
   display: -webkit-box; display: -webkit-flex; display: flex;
-  box-shadow: 0 1.4vh 2.2vh rgba(40, 20, 5, .4), 0 .4vh .6vh rgba(40, 20, 5, .35), 0 -.3vh 1vh rgba(40, 20, 5, .2);
+  box-shadow: 0 -.4vh 1.4vh rgba(40, 20, 5, .35);
 }
 .np-wood {
   width: 4.5vh; -webkit-flex: none; flex: none;
@@ -313,7 +313,7 @@ body { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent;
 /* ---------- portrait ---------- */
 @media (orientation: portrait) {
   .np { --s: 47vw; }
-  .np-stage { left: 12vh; right: 4vh; top: 8.4vh; bottom: 19vh; }
+  .np-stage { left: 12vh; right: 4vh; top: 8.4vh; bottom: 17.4vh; }
   .np-deck { top: 2vh; margin-top: 0; left: 50%; margin-left: calc(var(--s) * -0.852); }
   .np-info { left: 2vw; right: 2vw; top: calc(var(--s) + 4.4vh); -webkit-transform: none; transform: none; }
   .np-spine { display: none; }
@@ -326,7 +326,7 @@ body { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent;
   .np-lamp i { margin-right: .9vw; }
   .np-lamp span { font-size: 1.2vw; letter-spacing: .14em; }
   .np-dial { height: 11.4vh; margin-left: 1.8vw; }
-  .np-panel { height: 15.6vh; bottom: 1.8vh; }
+  .np-panel { height: 15.6vh; }
   .np-vu { width: 14.6vw; height: 8.8vw; }
   .np-bank { height: 12.4vh; }
   .np-group { margin-left: 1.2vw; }
@@ -345,7 +345,7 @@ body { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent;
 /* ---------- pop-up panes (js/panes.js): a card over the words column ---------- */
 .np-pop {
   position: absolute; z-index: 6; top: -2vh; bottom: -1vh; right: 2vh;
-  left: calc(var(--s) * 1.1);
+  left: calc(50vw - 12.5vh);
   background-color: var(--paper-lt);
   background-image:
     url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .25  0 0 0 0 .15  0 0 0 0 .05  0 0 0 .4 0'/></filter><rect width='200' height='200' filter='url(%23n)' opacity='.35'/></svg>"),
@@ -357,8 +357,6 @@ body { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent;
   -webkit-transition: opacity .6s ease, -webkit-transform .6s ease; transition: opacity .6s ease, transform .6s ease;
 }
 .np-pop.open { opacity: 1; pointer-events: auto; -webkit-transform: none; transform: none; }
-/* Landscape: the turntable shrinks aside so the card gets about half the screen */
-.np.pop-open .np-deck { -webkit-transform: scale(.6); transform: scale(.6); }
 .np.pop-open .np-info { opacity: 0; -webkit-transition: opacity .4s ease; transition: opacity .4s ease; }
 .np-pop-head {
   position: absolute; left: 0; right: 0; top: 0; height: 6vh;
@@ -397,5 +395,4 @@ body { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent;
 .np-pane.on { display: block; }
 @media (orientation: portrait) {
   .np-pop { left: 0; right: 0; top: calc(var(--s) + 4vh); bottom: -1vh; }
-  .np.pop-open .np-deck { -webkit-transform: none; transform: none; }
 }
