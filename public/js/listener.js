@@ -102,6 +102,7 @@ import { Detector } from "./detector.js?v=2";
   let det = null;
   let audioT = 0; // seconds of audio processed
   let lastBlockAt = 0;
+  let micOff = false; // tonearm lifted by hand: mic tracks stopped, iOS mic indicator off
 
   function lastSeconds(sec) {
     const n = Math.min(Math.round(sec * sr), ringFilled);
@@ -127,7 +128,7 @@ import { Detector } from "./detector.js?v=2";
     proc.onaudioprocess = onAudio;
     source.connect(proc);
     proc.connect(ctx.destination); // iOS only fires onaudioprocess when connected; output is silent
-    stream.getAudioTracks()[0].addEventListener("ended", () => { log("mic track ended"); showPower("The microphone was switched off. Tap to switch back on."); });
+    stream.getAudioTracks()[0].addEventListener("ended", () => { if (micOff) return; log("mic track ended"); showPower("The microphone was switched off. Tap to switch back on."); });
     log("mic open at " + sr + " Hz");
   }
 
@@ -316,8 +317,38 @@ import { Detector } from "./detector.js?v=2";
     }
   }
 
+  // ---------- mic off / on with the tonearm ----------
+  function stopMic() {
+    micOff = true;
+    if (proc) { proc.onaudioprocess = null; try { proc.disconnect(); } catch (e) {} }
+    if (source) { try { source.disconnect(); } catch (e) {} }
+    if (stream) stream.getTracks().forEach((t) => t.stop());
+    proc = source = stream = null;
+    if (ctx && ctx.suspend) ctx.suspend().catch(() => {});
+    display.setLevel(null);
+    log("mic off (tonearm lifted)");
+  }
+
+  // Called from a touch (dropping the arm, tapping the record, SEEK), so iOS lets audio restart.
+  async function reopenMic() {
+    try {
+      ctx.resume();
+      micOff = false;
+      await startMic();
+      lastBlockAt = Date.now();
+      display.update({ micOff: false });
+      log("mic back on");
+      display.onRecordTap();
+    } catch (err) {
+      micOff = true;
+      log("mic reopen failed: " + (err && (err.stack || err)));
+      showPower("Couldn't reopen the microphone (" + (err && err.name ? err.name : err) + "). Tap to try again.");
+    }
+  }
+
   // ---------- tap the record to identify now ----------
   display.onRecordTap = () => {
+    if (micOff) { reopenMic(); return; }
     if (!det || busy) return;
     if (det.state !== "playing") {
       det.force();
@@ -332,12 +363,13 @@ import { Detector } from "./detector.js?v=2";
   display.onArmDrop = () => display.onRecordTap();
   display.showSeek();
   display.onArmLift = () => {
-    // Needle up by hand: stop searching and go to standby until music is heard again.
+    // Needle up by hand: stop searching, cut the mic, standby until the arm goes back on.
     plan = null;
     if (det) det._go("idle");
     postState("idle");
     NP.localLog.close(Date.now());
-    display.update({ state: "idle", searching: false, signal: false });
+    if (!micOff) stopMic();
+    display.update({ state: "idle", searching: false, signal: false, micOff: true });
   };
   display.onLog = () => NP.openLog();
 
@@ -378,8 +410,9 @@ import { Detector } from "./detector.js?v=2";
       }
       ctx.resume();
       const live = stream && stream.getAudioTracks()[0] && stream.getAudioTracks()[0].readyState === "live";
+      micOff = false;
       if (!live) await startMic();
-      display.update({ state: "idle", searching: false });
+      display.update({ state: "idle", searching: false, micOff: false });
       log("powered on");
     } catch (err) {
       log("mic failed: " + (err && (err.stack || err)));
@@ -390,14 +423,14 @@ import { Detector } from "./detector.js?v=2";
 
   // If iOS suspends audio (a call, Siri, the app going to the background), offer the knob again.
   setInterval(() => {
-    if (!ctx || power.className.indexOf("gone") < 0) return;
+    if (!ctx || micOff || power.className.indexOf("gone") < 0) return;
     if (ctx.state === "suspended" || ctx.state === "interrupted" || Date.now() - lastBlockAt > 5000) {
       ctx.resume().catch(() => {});
       if (Date.now() - lastBlockAt > 8000) showPower("Audio paused. Tap to switch back on.");
     }
   }, 3000);
   document.addEventListener("visibilitychange", () => {
-    if (!document.hidden && ctx) ctx.resume().catch(() => {});
+    if (!document.hidden && ctx && !micOff) ctx.resume().catch(() => {});
   });
 
   // ---------- debug overlay (?debug=1) ----------

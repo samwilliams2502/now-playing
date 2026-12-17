@@ -441,9 +441,9 @@
       w.artist = "Tap anywhere to switch on.";
       if (t) w.meta = metaRows([["Last on", t.title + " — " + t.artist]]);
     } else if (s.state === "idle") {
-      w.kicker = "Standby";
+      w.kicker = s.micOff ? "Needle up \u00b7 mic off" : "Standby";
       w.title = "Drop the needle.";
-      w.artist = t ? "Last on the turntable:" : "Waiting for a record.";
+      w.artist = s.micOff ? "Swing the tonearm back onto the record to listen." : t ? "Last on the turntable:" : "Waiting for a record.";
       if (t) w.meta = metaRows([["Track", t.title], ["Artist", t.artist], ["Album", t.album]]);
     } else if ((s.state === "listening" || s.state === "playing") && t) {
       w.kicker = s.searching ? "Now playing · checking" : "Now playing";
