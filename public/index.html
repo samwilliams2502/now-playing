@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Now Playing">
+<meta name="theme-color" content="#ebdcbc">
+<meta name="format-detection" content="telephone=no">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preload" href="fonts/fraunces-black.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/michroma.woff2" as="font" type="font/woff2" crossorigin>
+<title>Now Playing</title>
+<link rel="stylesheet" href="css/np.css?v=4">
+</head>
+<body>
+<div id="np" class="np"></div>
+
+<div id="power" class="np-power">
+  <div class="np-power-card">
+    <div class="np-knob"></div>
+    <h2>Switch on</h2>
+    <p>Tap anywhere</p>
+    <p class="why" id="powerMsg"></p>
+  </div>
+</div>
+
+<script src="js/display.js?v=4"></script>
+<script src="js/wav.js?v=1"></script>
+<script>
+  // Plain script: catches errors even if the module never runs.
+  window.onerror = function (m, src, line) { (window.__early = window.__early || []).push(m + " " + src + ":" + line); };
+  setTimeout(function () {
+    if (!window.__nplog) document.getElementById("powerMsg").textContent = "The app didn't start. This browser may be too old for the listener: try screen.html instead.";
+  }, 8000);
+</script>
+<script type="module" src="js/listener.js?v=3"></script>
+</body>
+</html>

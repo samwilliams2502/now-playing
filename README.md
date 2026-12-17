@@ -1,0 +1,148 @@
+# Now Playing
+
+**A 70s hi-fi "now playing" screen for your turntable.** Put an old iPad next to the record player. It listens through the mic, notices the gap between tracks, identifies each new track, and shows it full-screen: the sleeve, a record spinning at 33⅓ with the track printed on the label, the tonearm, a VU meter and a tuning-dial clock. Every play goes into a listening log with stats.
+
+It's self-hosted: you deploy your own copy to Cloudflare's free plan in a couple of minutes. There's no shared server and no account.
+
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/samwilliams2502/now-playing)
+
+![The display while a record plays](docs/screenshots/playing.jpg)
+
+| Switched off | The Listening Log |
+|---|---|
+| ![Standby screen with the power knob](docs/screenshots/switch-on.jpg) | ![The Listening Log with plays per day and top artists](docs/screenshots/log.jpg) |
+
+*Screenshots are from a local test run with canned tracks. With no cover art the sleeve falls back to the plain "High Fidelity" sleeve shown here.*
+
+> [!WARNING]
+> **Unofficial API, personal use only.** Track recognition uses Shazam's private, undocumented API, reached with an open-source re-implementation of its fingerprint. Apple doesn't offer this publicly, using it is likely against Shazam's terms, and it can break or be blocked at any time without notice. This project is not affiliated with or endorsed by Apple or Shazam. Run your own copy for your own listening. Don't run it as a public service, don't resell it, and don't point other people's devices at your relay. You use it at your own risk.
+
+## Features
+
+- **Hands-free.** It spots the gap between tracks by the change in level (vinyl is never truly silent, so it's relative, not a fixed threshold), and identifies each track once, with retries at different points in the song.
+- **On-device fingerprinting.** The iPad turns 12 s of audio into a Shazam fingerprint in WebAssembly. Only the fingerprint leaves the device, never the audio (unless you switch on the AudioTag fallback).
+- **The display.** Sleeve with cover art, spinning record with a printed label, a tonearm that drops and lifts, VU meter on the live mic level, status lamps, and a tuning-dial clock that marks every play today.
+- **Listening Log.** Plays, hours on the platter, plays per day, and top artists, albums and tracks for 7 days, 30 days or all time. Delete a wrong entry with one tap.
+- **Manual controls.** Tap the record, swipe the tonearm onto it, or press **SEEK** to identify now. Swipe the arm off to go to standby.
+- **Second screen.** Any other device can mirror what's playing, down to an iPad 4 on iOS 10.
+- **Free to run.** One Cloudflare Worker and one SQLite Durable Object, both on the free plan and created automatically on deploy.
+- **Optional AudioTag fallback** for tracks Shazam can't find.
+
+## Deploy
+
+### One click
+
+1. Press **Deploy to Cloudflare** above and sign in to Cloudflare (a free account is fine).
+2. Pick a name for the Worker, connect GitHub or GitLab so Cloudflare can create your own copy of this repo, and press **Deploy**.
+3. When it finishes, open `https://<worker-name>.<your-subdomain>.workers.dev`. That's your listener.
+
+From then on, every push to your copy's main branch redeploys it.
+
+### Manually
+
+You need Node.js 18 or newer.
+
+```sh
+git clone https://github.com/samwilliams2502/now-playing.git
+cd now-playing
+npx wrangler login
+npx wrangler deploy
+```
+
+Wrangler prints the URL. To change the Worker's name (and so the URL), edit `name` in `wrangler.jsonc` first.
+
+There's nothing to configure. The API only accepts calls from pages on the same host it's served from, so it works on any `workers.dev` address or custom domain without edits.
+
+### Check it
+
+Open `https://<your-worker>/api/config`. You should see `"ok": true` and `"store": true`.
+
+## Using it
+
+| Page | What it's for |
+|---|---|
+| `/` | The listener and display. Needs a mic |
+| `/screen.html` | Second screen. Shows what the listener hears, no mic |
+| `/stats.html` | The Listening Log (also opens from the **LOG** key) |
+
+### The listener (Safari 14 or newer)
+
+Built and tested on an iPad Air 2. Any iPad or iPhone on iOS/iPadOS 14+, or a recent desktop browser, should work.
+
+1. Settings → Display & Brightness → **Auto-Lock: Never**. Keep it on charge.
+2. In Safari, open your URL → Share → **Add to Home Screen**. Launch it from that icon so it runs full screen.
+3. Tap the screen to switch on and allow the microphone.
+4. Optional: Settings → Accessibility → **Guided Access**, then triple-click Home in the app to lock the iPad to it.
+
+iOS stops the mic when the app goes to the background or the screen locks. The power knob comes back; tap it to carry on. Older iOS asks for mic permission on every launch of a Home Screen web app, so launch once and leave it running. In Safari itself you can set aA → Website Settings → Microphone → Allow.
+
+Point the iPad's mic at the speakers, not the turntable. A normal listening volume is plenty.
+
+### Second screen (iOS 10 or newer)
+
+Open `https://<your-worker>/screen.html` on the other device, add it to the Home Screen, open it and tap once. It checks for the current track every 6 s. Set Auto-Lock to Never. This page is plain ES5, so it runs on an iPad 4.
+
+## How it works
+
+```
+iPad (Safari)                          Your Cloudflare Worker                 Shazam
+mic → gap detector → 12 s of audio
+    → fingerprint (WASM, on device) ──► /api/recognize ── fingerprint only ──► match
+                                        logs the play in a Durable Object
+second screen / log page  ◄──────────── /api/now, /api/plays
+```
+
+- **Gap detection** (`public/js/detector.js`) compares the mic level to the recent music level. A drop of 11 dB for 1.1 s is a gap, music coming back is a new track, and 22 s of quiet is the end of the side. From standby it starts when the level jumps or starts moving like music, so a record that's already playing is caught too.
+- **Identification** (`public/js/listener.js`). 13 s into a track it fingerprints the last 12 s. No match: it tries again 38 s and 75 s in, then AudioTag if you've switched it on, then shows "Unidentified pressing". A long track gets re-checked every 5 minutes to catch gapless changes. A quiet passage that looks like a gap just causes an extra check: the Worker sees it's the same track and doesn't log it twice.
+- **The Worker** (`src/worker.js`) serves `public/` and a small API. It sends fingerprints to Shazam, logs plays from Shazam's own answer (so nothing can write made-up tracks into the log), keeps "now playing" for the second screen, and caps Shazam at 90 calls an hour. The log is also mirrored in the listener's local storage as a backup.
+
+## Tuning
+
+Add these to the listener's URL, e.g. `/?debug=1&gapdb=9`.
+
+| Option | Default | What it does |
+|---|---|---|
+| `debug=1` | off | Shows live levels, detector state, plan and log in a corner. `wobble` is how much the level moves; music is above 2.2. Use it to tune |
+| `gapdb` | 11 | How far (dB) below the music a gap has to drop. Lower it if gaps are missed, raise it if quiet passages count as gaps |
+| `gapsec` | 1.1 | How long (s) a gap has to last |
+| `idlesec` | 22 | Quiet this long (s) means the side is over and it goes to standby |
+| `recheck` | 300 | Seconds between re-checks of a long track |
+| `nosleep=0` | on | Turns off the hidden looping video that helps keep the screen awake |
+
+## Optional: AudioTag fallback
+
+Used only after Shazam has missed three times on a track. Unlike Shazam it needs real audio, so each try sends a 20 s clip (8 kHz mono) to AudioTag. Their free tier covers a few hours of audio a month. The Worker caps it at 15 tries an hour and 60 a day.
+
+1. Sign up at [audiotag.info](https://audiotag.info) and copy your API key from the **API keys** tab at user.audiotag.info.
+2. Add it as a Worker secret named `AUDIOTAG_API_KEY`, either in the Cloudflare dashboard (Workers & Pages → your Worker → **Settings** → **Variables and Secrets** → **Add**, type **Secret**) or with:
+   ```sh
+   npx wrangler secret put AUDIOTAG_API_KEY
+   ```
+3. `https://<your-worker>/api/config` should now say `"audiotag": true`.
+
+Secrets survive redeploys. Delete the secret to switch it off.
+
+## Privacy and limits
+
+- Your play log lives in your own Cloudflare account. Nothing is sent anywhere except fingerprints to Shazam and, if you switch it on, clips to AudioTag.
+- **There's no login.** The API refuses calls from other websites, but that's a browser check, not a password: anyone who knows your URL can open your Listening Log and could send requests to your Worker with a script. Don't post your URL publicly. The Shazam and AudioTag caps above limit how much anyone could use it.
+- The free Workers plan allows 100,000 requests a day. A second screen polling every 6 s uses about 14,400, so you're well inside it.
+
+## Local development
+
+```sh
+echo 'DEV_FAKE_SHAZAM=1' > .dev.vars   # answers with canned tracks, never calls Shazam
+npx wrangler dev
+```
+
+`.dev.vars` is git-ignored. Never set `DEV_FAKE_SHAZAM` on a deployed Worker. In Chromium, `--use-fake-device-for-media-stream --use-file-for-fake-audio-capture=side-a.wav` plays a test record into the fake mic.
+
+Browser support is deliberately old: `listener.js` must run on Safari 14 (no top-level `await`, no class fields, no `??=`), and `display.js`, `stats.js` and `screen.html` must stay ES5 for iOS 10. The CSS avoids flex `gap`, grid and `clamp()` for the same reason.
+
+If you update shazamio-core, run the new `.wasm` through `wasm-opt --signext-lowering` (binaryen) or it won't load on Safari 14.0.
+
+## Credits and licence
+
+MIT, see [LICENSE](LICENSE). Fingerprinting by [shazamio-core](https://github.com/shazamio/shazamio-core) (MIT). Fonts: Fraunces, Michroma and Courier Prime (SIL OFL 1.1). Details in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+Shazam is a trademark of Apple Inc. This project isn't affiliated with or endorsed by Apple.

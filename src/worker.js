@@ -1,0 +1,297 @@
+// Cloudflare Worker: serves public/ as static files and a small, locked-down API.
+//
+//   POST /api/recognize   a Shazam fingerprint -> Shazam's one fixed URL (never audio, never a URL)
+//   POST /api/audiotag    optional fallback: a short WAV clip -> AudioTag (only if the secret is set)
+//   POST /api/state       the listener says idle / identifying / unknown
+//   GET  /api/now         what's playing (the iPad 4 second screen polls this)
+//   GET  /api/plays       the play log, for the stats page
+//   POST /api/plays/delete  remove a wrong entry from the log
+//   GET  /api/config      which optional features are switched on
+//
+// Every /api call must come from a page on this same site (Origin or Referer).
+// The play log and "now playing" live in one SQLite-backed Durable Object, which is
+// on Cloudflare's free plan and needs no dashboard setup: wrangler creates it on deploy.
+// Matches are logged by the Worker itself from Shazam's answer, so the log can't be
+// filled with made-up tracks, and the Durable Object rate-limits calls to Shazam.
+
+import { DurableObject } from "cloudflare:workers";
+import { validate, askShazam, summarise } from "../lib/shazam.js";
+import { askAudioTag, checkWav } from "../lib/audiotag.js";
+
+const MAX_SIG_BODY = 70 * 1024;
+const MAX_WAV_BODY = 440 * 1024;
+const STATES = ["idle", "identifying", "unknown"];
+
+const LIMITS = {
+  shazam: { perHour: 90 },
+  audiotag: { perHour: 15, perDay: 60 },
+};
+
+function json(obj, status = 200, extra = {}) {
+  return new Response(JSON.stringify(obj), {
+    status,
+    headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...extra },
+  });
+}
+
+function sameOrigin(request) {
+  const self = new URL(request.url).origin;
+  const origin = request.headers.get("Origin");
+  if (origin && origin !== "null") return origin === self;
+  const referer = request.headers.get("Referer");
+  return !!referer && (referer === self || referer.startsWith(self + "/"));
+}
+
+async function readLimited(request, max) {
+  const len = Number(request.headers.get("Content-Length") || 0);
+  if (len > max) return null;
+  const buf = await request.arrayBuffer();
+  return buf.byteLength > max ? null : buf;
+}
+
+function store(env) {
+  if (!env.NP_STORE) return null;
+  return env.NP_STORE.get(env.NP_STORE.idFromName("main"));
+}
+
+const CONTEXTS = ["new", "check", "manual"];
+
+async function handleRecognize(request, env) {
+  const buf = await readLimited(request, MAX_SIG_BODY);
+  if (!buf) return json({ error: "body too large" }, 413);
+  let body;
+  try {
+    body = JSON.parse(new TextDecoder().decode(buf));
+  } catch {
+    return json({ error: "body must be JSON" }, 400);
+  }
+  const problem = validate(body);
+  if (problem) return json({ error: problem }, 400);
+  const context = CONTEXTS.includes(body.context) ? body.context : "manual";
+
+  const db = store(env);
+  if (db) {
+    const gate = await db.allow("shazam");
+    if (!gate.ok) return json({ error: "rate limited", retryAfter: gate.retryAfter }, 429);
+  }
+
+  const colo = (request.cf && request.cf.colo) || null;
+  let status, data, ms;
+  try {
+    const fetchImpl = env.DEV_FAKE_SHAZAM === "1" ? fakeShazam : fetch; // local testing only (.dev.vars)
+    ({ status, data, ms } = await askShazam({ uri: body.uri, samplems: body.samplems }, fetchImpl));
+  } catch (err) {
+    return json({ relay: { colo }, error: String(err) }, 502);
+  }
+  const match = summarise(data);
+  let log = null;
+  if (match && db) {
+    try {
+      log = await db.recordMatch(match, context, "shazam");
+    } catch (err) {
+      log = { error: String(err) };
+    }
+  }
+  const out = { relay: { colo, shazamStatus: status, shazamMs: ms }, match, log };
+  if (new URL(request.url).searchParams.get("raw") === "1") out.raw = data;
+  return json(out);
+}
+
+async function handleAudioTag(request, env) {
+  if (!env.AUDIOTAG_API_KEY) return json({ error: "audiotag not configured" }, 501);
+  const buf = await readLimited(request, MAX_WAV_BODY);
+  if (!buf) return json({ error: "clip too large" }, 413);
+  const problem = checkWav(buf);
+  if (problem) return json({ error: problem }, 400);
+  const db = store(env);
+  if (db) {
+    const gate = await db.allow("audiotag");
+    if (!gate.ok) return json({ error: "rate limited", retryAfter: gate.retryAfter }, 429);
+  }
+  const context = new URL(request.url).searchParams.get("context");
+  const res = await askAudioTag(buf, env.AUDIOTAG_API_KEY);
+  if (res.error) return json({ error: res.error }, 502);
+  let log = null;
+  if (res.match && db) log = await db.recordMatch(res.match, CONTEXTS.includes(context) ? context : "new", "audiotag");
+  return json({ match: res.match, log });
+}
+
+// Local testing only: `wrangler dev` with DEV_FAKE_SHAZAM=1 in .dev.vars. Never set in production.
+let fakeN = 0;
+const FAKE = [
+  ["Teardrop", "Massive Attack", "Mezzanine", "1998", "Circa / Virgin", "Electronic", null],
+  ["Dreams", "Fleetwood Mac", "Rumours", "1977", "Warner Bros.", "Rock", null],
+  ["Superstition", "Stevie Wonder", "Talking Book", "1972", "Tamla", "R&B/Soul", null],
+];
+async function fakeShazam() {
+  const f = FAKE[fakeN++ % FAKE.length];
+  const body = {
+    matches: [{ offset: 31.2 }],
+    track: {
+      key: String(1000 + FAKE.indexOf(f)), title: f[0], subtitle: f[1],
+      images: f[6] ? { coverarthq: f[6] } : {},
+      genres: { primary: f[5] },
+      sections: [{ metadata: [{ title: "Album", text: f[2] }, { title: "Released", text: f[3] }, { title: "Label", text: f[4] }] }],
+    },
+  };
+  return new Response(JSON.stringify(body), { status: 200 });
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    const path = url.pathname;
+    if (!path.startsWith("/api/")) return env.ASSETS.fetch(request);
+    const db = store(env);
+    const m = request.method;
+    // Health check, safe to open straight in a browser.
+    if (path === "/api/config" && m === "GET") {
+      return json({ ok: true, audiotag: !!env.AUDIOTAG_API_KEY, store: !!db, colo: (request.cf && request.cf.colo) || null });
+    }
+    if (!sameOrigin(request)) return json({ error: "forbidden origin" }, 403);
+
+    try {
+      if (path === "/api/recognize") {
+        if (m === "POST") return await handleRecognize(request, env);
+        if (m === "GET") return json({ ok: true, colo: (request.cf && request.cf.colo) || null });
+      }
+      if (path === "/api/audiotag" && m === "POST") return await handleAudioTag(request, env);
+      if (!db) return json({ error: "store not configured" }, 501);
+      if (path === "/api/now" && m === "GET") return json(await db.getNow());
+      if (path === "/api/state" && m === "POST") {
+        const buf = await readLimited(request, 1024);
+        let body = null;
+        try {
+          body = JSON.parse(new TextDecoder().decode(buf));
+        } catch {}
+        if (!body || !STATES.includes(body.state)) return json({ error: "bad state" }, 400);
+        return json(await db.setState(body.state));
+      }
+      if (path === "/api/plays" && m === "GET") {
+        const limit = Math.min(5000, Math.max(1, parseInt(url.searchParams.get("limit") || "3000", 10) || 3000));
+        return json({ plays: await db.getPlays(limit) });
+      }
+      if (path === "/api/plays/delete" && m === "POST") {
+        const buf = await readLimited(request, 256);
+        let id = 0;
+        try {
+          id = JSON.parse(new TextDecoder().decode(buf)).id;
+        } catch {}
+        if (!Number.isInteger(id) || id < 1) return json({ error: "bad id" }, 400);
+        return json(await db.deletePlay(id));
+      }
+    } catch (err) {
+      return json({ error: String(err) }, 500);
+    }
+    return json({ error: "not found" }, 404);
+  },
+};
+
+// ---------------------------------------------------------------------------
+// One instance ("main") holds the play log, the current state and rate limits.
+
+const MAX_PLAY_SEC = 30 * 60;
+const SAME_TRACK_WINDOW_MS = 20 * 60 * 1000;
+
+export class NowPlayingStore extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    this.sql = ctx.storage.sql;
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS plays (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      t INTEGER NOT NULL, key TEXT, title TEXT, artist TEXT, album TEXT,
+      released TEXT, label TEXT, genre TEXT, art TEXT, src TEXT, sec INTEGER
+    )`);
+    this.sql.exec("CREATE INDEX IF NOT EXISTS plays_t ON plays(t)");
+  }
+
+  async allow(kind) {
+    const lim = LIMITS[kind];
+    const now = Date.now();
+    const key = "hits:" + kind;
+    const hits = ((await this.ctx.storage.get(key)) || []).filter((t) => now - t < 86400000);
+    const lastHour = hits.filter((t) => now - t < 3600000);
+    if (lastHour.length >= lim.perHour) return { ok: false, retryAfter: Math.ceil((lastHour[0] + 3600000 - now) / 1000) };
+    if (lim.perDay && hits.length >= lim.perDay) return { ok: false, retryAfter: Math.ceil((hits[0] + 86400000 - now) / 1000) };
+    hits.push(now);
+    await this.ctx.storage.put(key, lim.perDay ? hits : lastHour.concat([now]));
+    return { ok: true };
+  }
+
+  async _now() {
+    return (await this.ctx.storage.get("now")) || { state: "idle", track: null, since: null, endedAt: null };
+  }
+
+  _close(now, at) {
+    if (!now.track || !now.track.playId || now.closed) return;
+    const sec = Math.max(0, Math.min(MAX_PLAY_SEC, Math.round((at - now.since) / 1000)));
+    this.sql.exec("UPDATE plays SET sec = ? WHERE id = ?", sec, now.track.playId);
+    now.closed = true;
+  }
+
+  async recordMatch(match, context, src) {
+    const now = await this._now();
+    const t = Date.now();
+    const sameAsCurrent =
+      now.track && now.track.key === match.key && now.state !== "idle" && t - now.since < SAME_TRACK_WINDOW_MS;
+    if (sameAsCurrent) {
+      // A quiet passage looked like a gap, or a periodic check: same record, carry on.
+      now.state = "playing";
+      now.endedAt = null;
+      now.closed = false;
+      now.updated = t;
+      await this.ctx.storage.put("now", now);
+      return { logged: false, playId: now.track.playId, since: now.since };
+    }
+    // A different track: close the previous one at the gap (or now), then log this one.
+    this._close(now, now.endedAt || t);
+    // A periodic check notices a track change late, so back-date its start a little.
+    const start = context === "check" ? t - 20000 : t - 14000;
+    const row = this.sql
+      .exec(
+        `INSERT INTO plays (t, key, title, artist, album, released, label, genre, art, src)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+        start, match.key, match.title, match.artist, match.album, match.released,
+        match.label, match.genre, match.coverArtLarge || match.coverArt, src
+      )
+      .one();
+    const next = { state: "playing", track: { ...match, playId: row.id, src }, since: start, endedAt: null, updated: t };
+    await this.ctx.storage.put("now", next);
+    return { logged: true, playId: row.id, since: start };
+  }
+
+  async setState(state) {
+    const now = await this._now();
+    const t = Date.now();
+    if (state === "identifying") {
+      // Possibly a new track. Remember when the last one stopped, in case it was.
+      if (now.state === "playing") now.endedAt = t;
+    } else if (state === "idle") {
+      this._close(now, now.endedAt || t);
+    }
+    now.state = state;
+    now.updated = t;
+    await this.ctx.storage.put("now", now);
+    return { ok: true };
+  }
+
+  async getNow() {
+    const now = await this._now();
+    return { state: now.state, track: now.track, since: now.since, updated: now.updated || null, serverTime: Date.now() };
+  }
+
+  async getPlays(limit) {
+    return this.sql.exec("SELECT * FROM plays ORDER BY t DESC LIMIT ?", limit).toArray();
+  }
+
+  async deletePlay(id) {
+    this.sql.exec("DELETE FROM plays WHERE id = ?", id);
+    const now = await this._now();
+    if (now.track && now.track.playId === id) {
+      now.track = null;
+      now.state = now.state === "playing" ? "unknown" : now.state;
+      await this.ctx.storage.put("now", now);
+    }
+    return { ok: true };
+  }
+}

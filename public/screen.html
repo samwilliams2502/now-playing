@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Now Playing">
+<meta name="format-detection" content="telephone=no">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<title>Now Playing: second screen</title>
+<link rel="stylesheet" href="css/np.css?v=4">
+</head>
+<body>
+<div id="np" class="np"></div>
+<div id="power" class="np-power">
+  <div class="np-power-card">
+    <div class="np-knob"></div>
+    <h2>Second screen</h2>
+    <p>Tap to start</p>
+    <p class="why">This screen shows what the main iPad hears. Keep it plugged in, with Auto-Lock set to Never.</p>
+  </div>
+</div>
+<script src="js/display.js?v=4"></script>
+<script>
+/* Second screen for old iPads (iOS 10): ES5 only, no mic. Polls the Worker. */
+(function () {
+  var display = new NP.Display(document.getElementById("np"));
+  var power = document.getElementById("power");
+  var lastKey = "";
+  var fails = 0;
+
+  function get(url, cb) {
+    var x = new XMLHttpRequest();
+    x.open("GET", url + (url.indexOf("?") < 0 ? "?" : "&") + "_=" + new Date().getTime(), true);
+    x.timeout = 10000;
+    x.onload = function () {
+      var d = null;
+      try { d = JSON.parse(x.responseText); } catch (e) {}
+      cb(x.status === 200 && d ? d : null);
+    };
+    x.onerror = x.ontimeout = function () { cb(null); };
+    x.send();
+  }
+
+  function poll() {
+    get("/api/now", function (d) {
+      if (!d) { fails++; if (fails === 3) display.update({ signal: false, searching: false }); return; }
+      fails = 0;
+      var age = d.serverTime - (d.updated || 0);
+      var st = d.state, t = d.track;
+      var view = { track: t, playId: t ? t.playId : null, since: d.since, searching: false, signal: false };
+      // If the listener has gone quiet for 40 minutes, assume it's off.
+      if (st !== "idle" && age > 40 * 60 * 1000) st = "idle";
+      if (st === "playing") { view.state = t ? "playing" : "listening"; view.signal = true; }
+      else if (st === "identifying") { view.state = t ? "playing" : "listening"; view.searching = true; view.signal = true; if (!t) view.track = null; }
+      else if (st === "unknown") { view.state = "unknown"; view.signal = true; }
+      else view.state = "idle";
+      var key = view.state + "|" + view.searching + "|" + (t ? t.key + t.playId : "");
+      if (key !== lastKey) {
+        lastKey = key;
+        display.update(view);
+        if (t && st === "playing") playsSoon();
+      }
+    });
+  }
+
+  var playsTimer = null;
+  function plays() {
+    get("/api/plays?limit=300", function (d) { if (d && d.plays) display.setPlays(d.plays); });
+  }
+  function playsSoon() { clearTimeout(playsTimer); playsTimer = setTimeout(plays, 2000); }
+
+  display.onLog = function () { NP.openLog(); };
+
+  var video = null;
+  power.addEventListener("click", function () {
+    power.className = "np-power gone";
+    // Muted looping inline video: keeps old iPads from dimming while it plays.
+    if (!video) {
+      video = document.createElement("video");
+      video.setAttribute("playsinline", ""); video.setAttribute("webkit-playsinline", ""); video.setAttribute("muted", "");
+      video.muted = true; video.loop = true; video.src = "media/blank.mp4";
+      video.style.cssText = "position:fixed;left:0;top:0;width:2px;height:2px;opacity:0.01;pointer-events:none";
+      document.body.appendChild(video);
+    }
+    try { var p = video.play(); if (p && p.catch) p.catch(function () {}); } catch (e) {}
+  });
+
+  display.update({ state: "idle" });
+  poll(); plays();
+  setInterval(poll, 6000);
+  setInterval(plays, 3 * 60 * 1000);
+})();
+</script>
+</body>
+</html>

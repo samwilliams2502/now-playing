@@ -1,0 +1,18 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "now-playing",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-10",
+  "observability": { "enabled": true },
+  "assets": {
+    "directory": "public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
+  },
+  // Play log + "now playing" state. SQLite-backed Durable Objects are on the free plan,
+  // and wrangler creates this on deploy, so there's nothing to click in the dashboard.
+  "durable_objects": {
+    "bindings": [{ "name": "NP_STORE", "class_name": "NowPlayingStore" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["NowPlayingStore"] }]
+}
