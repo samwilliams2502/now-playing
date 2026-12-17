@@ -412,11 +412,14 @@ import { Detector } from "./detector.js?v=2";
 
   const srcEl = document.createElement("div");
   srcEl.className = "np-source";
-  srcEl.innerHTML = '<div class="np-src-note"></div><span class="np-speed-l">Source</span><div class="np-speed-sw">' +
+  // A receiver-style INPUT selector standing on its side down the right edge, like the spine.
+  srcEl.innerHTML = '<span class="np-src-l">Input</span><div class="np-src-sw">' +
     '<button type="button" class="np-srcb" data-src="mic">Mic</button><button type="button" class="np-srcb" data-src="spotify">Spotify</button></div>';
-  const deck = document.querySelector("#np .np-deck");
-  if (deck) deck.appendChild(srcEl);
-  const noteEl = srcEl.querySelector(".np-src-note");
+  const noteEl = document.createElement("div");
+  noteEl.className = "np-src-note";
+  const stage = document.querySelector("#np .np-stage") || document.getElementById("np");
+  stage.appendChild(srcEl);
+  stage.appendChild(noteEl);
   let noteTimer = null;
   function note(msg, sticky) {
     noteEl.textContent = msg || "";
@@ -437,7 +440,15 @@ import { Detector } from "./detector.js?v=2";
 
   function setSource(next) {
     if (next === source) { if (next === "spotify" && powered) spPoll(); return; }
-    if (next === "spotify" && !config.spotify) { note("Spotify isn't set up on this server yet: see the README."); return; }
+    if (next === "spotify" && !config.spotify) {
+      // Ask again: the setting may have been added since this page loaded.
+      api("/api/config").then((c) => {
+        if (!c.error) config = c;
+        if (config.spotify) setSource("spotify");
+        else note("Spotify isn't switched on in the Worker yet: SPOTIFY_CLIENT_ID is missing.");
+      }).catch(() => note("Couldn't reach the server."));
+      return;
+    }
     source = next;
     try { localStorage.setItem("np.source", source); } catch (e) {}
     paintSource();

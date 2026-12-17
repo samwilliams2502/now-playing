@@ -4,6 +4,8 @@
   "main": "src/worker.js",
   "compatibility_date": "2026-12-10",
   "observability": { "enabled": true },
+  // Keep variables added in the Cloudflare dashboard (e.g. SPOTIFY_CLIENT_ID) when a push deploys.
+  "keep_vars": true,
   "assets": {
     "directory": "public",
     "binding": "ASSETS",
