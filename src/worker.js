@@ -6,6 +6,8 @@
 //   GET  /api/now         what's playing (the iPad 4 second screen polls this)
 //   GET  /api/plays       the play log, for the stats page
 //   POST /api/plays/delete  remove a wrong entry from the log
+//   GET  /api/notes       liner notes for an album (MusicBrainz + Wikipedia), cached per album
+//   GET  /api/lyrics      ?artist=&title=&album= -> LRCLIB lyrics (synced, plain or instrumental), cached
 //   GET  /api/config      which optional features are switched on
 //
 // Every /api call must come from a page on this same site (Origin or Referer).
@@ -17,6 +19,8 @@
 import { DurableObject } from "cloudflare:workers";
 import { validate, askShazam, summarise } from "../lib/shazam.js";
 import { askAudioTag, checkWav } from "../lib/audiotag.js";
+import { buildNotes, albumKey } from "../lib/notes.js";
+import { checkQuery, findLyrics } from "../lib/lyrics.js";
 
 const MAX_SIG_BODY = 70 * 1024;
 const MAX_WAV_BODY = 440 * 1024;
@@ -25,7 +29,35 @@ const STATES = ["idle", "identifying", "unknown"];
 const LIMITS = {
   shazam: { perHour: 90 },
   audiotag: { perHour: 15, perDay: 60 },
+  notes: { perHour: 40, perDay: 300 },
+  lyrics: { perHour: 120 },
 };
+
+// Liner notes: found -> keep for 180 days; nothing found -> try again after 7 days;
+// a lookup that errored part-way -> try again after an hour.
+const NOTES_TTL = { found: 180 * 86400000, none: 7 * 86400000, partial: 3600000 };
+
+async function handleNotes(url, env, db) {
+  const q = (k) => (url.searchParams.get(k) || "").trim().slice(0, 200);
+  const artist = q("artist"), album = q("album");
+  if (!artist || !album) return json({ error: "artist and album required" }, 400);
+  const key = albumKey(artist, album);
+  const cached = await db.getNotes(key);
+  if (cached) {
+    const ttl = cached.data.partial ? NOTES_TTL.partial : cached.data.found ? NOTES_TTL.found : NOTES_TTL.none;
+    if (Date.now() - cached.t < ttl) return json({ key, cached: true, notes: cached.data });
+  }
+  const gate = await db.allow("notes");
+  if (!gate.ok) {
+    if (cached) return json({ key, cached: true, stale: true, notes: cached.data });
+    return json({ error: "rate limited", retryAfter: gate.retryAfter }, 429);
+  }
+  const notes = await buildNotes({ artist, album }, env);
+  // Don't let a failed refresh replace good notes.
+  if (notes.partial && cached && cached.data.found && !notes.found) return json({ key, cached: true, stale: true, notes: cached.data });
+  await db.putNotes(key, notes);
+  return json({ key, cached: false, notes });
+}
 
 function json(obj, status = 200, extra = {}) {
   return new Response(JSON.stringify(obj), {
@@ -84,6 +116,9 @@ async function handleRecognize(request, env) {
     return json({ relay: { colo }, error: String(err) }, 502);
   }
   const match = summarise(data);
+  // When the identified sample started, on the server's clock: the request arrives about a
+  // second after the clip ended. With match.offset, a second screen can follow synced lyrics.
+  if (match) match.syncAt = Date.now() - Math.round(Number(body.samplems) || 12000) - 1000;
   let log = null;
   if (match && db) {
     try {
@@ -114,6 +149,48 @@ async function handleAudioTag(request, env) {
   let log = null;
   if (res.match && db) log = await db.recordMatch(res.match, CONTEXTS.includes(context) ? context : "new", "audiotag");
   return json({ match: res.match, log });
+}
+
+// Lyrics: LRCLIB's answer is kept in the Durable Object (30 days for a hit, 1 day for a
+// miss), so each track is only looked up once. (The edge Cache API does nothing on
+// workers.dev, so it can't be used here.)
+async function handleLyrics(request, env) {
+  const url = new URL(request.url);
+  const q = checkQuery(url.searchParams);
+  if (q.error) return json({ error: q.error }, 400);
+  const key = [q.artist, q.title, q.album].join("\u0001").toLowerCase();
+  const db = store(env);
+  if (db) {
+    const hit = await db.lyricsGet(key);
+    if (hit) return json(hit, 200, { "X-Lyrics-Cache": "hit" });
+    const gate = await db.allow("lyrics");
+    if (!gate.ok) return json({ error: "rate limited", retryAfter: gate.retryAfter }, 429);
+  }
+  let out;
+  try {
+    out = await findLyrics(q, env.DEV_FAKE_SHAZAM === "1" ? fakeLrclib : fetch);
+  } catch (err) {
+    return json({ error: String(err) }, 502);
+  }
+  if (db) await db.lyricsPut(key, out);
+  return json(out);
+}
+
+// Local testing only: pretend LRCLIB, so `wrangler dev` works offline.
+async function fakeLrclib(url) {
+  const u = new URL(url);
+  const title = u.searchParams.get("track_name") || "";
+  if (/teardrop/i.test(title)) {
+    return new Response(JSON.stringify({ id: 1, trackName: "Teardrop", artistName: "Massive Attack", duration: 330, instrumental: false,
+      plainLyrics: "Placeholder line one\nPlaceholder line two",
+      syncedLyrics: Array.from({ length: 40 }, (_, i) => "[" + String(Math.floor((20 + i * 7) / 60)).padStart(2, "0") + ":" + String((20 + i * 7) % 60).padStart(2, "0") + ".00] Test lyric line " + (i + 1)).join("\n") }), { status: 200 });
+  }
+  if (/dreams/i.test(title)) {
+    return new Response(JSON.stringify({ id: 2, trackName: "Dreams", artistName: "Fleetwood Mac", duration: 257, instrumental: false,
+      plainLyrics: Array.from({ length: 30 }, (_, i) => "Plain test line " + (i + 1) + (i % 5 === 4 ? "\n" : "")).join("\n"), syncedLyrics: null }), { status: 200 });
+  }
+  if (u.pathname.endsWith("/search")) return new Response("[]", { status: 200 });
+  return new Response(JSON.stringify({ name: "TrackNotFound", statusCode: 404 }), { status: 404 });
 }
 
 // Local testing only: `wrangler dev` with DEV_FAKE_SHAZAM=1 in .dev.vars. Never set in production.
@@ -156,8 +233,10 @@ export default {
         if (m === "GET") return json({ ok: true, colo: (request.cf && request.cf.colo) || null });
       }
       if (path === "/api/audiotag" && m === "POST") return await handleAudioTag(request, env);
+      if (path === "/api/lyrics" && m === "GET") return await handleLyrics(request, env);
       if (!db) return json({ error: "store not configured" }, 501);
       if (path === "/api/now" && m === "GET") return json(await db.getNow());
+      if (path === "/api/notes" && m === "GET") return await handleNotes(url, env, db);
       if (path === "/api/state" && m === "POST") {
         const buf = await readLimited(request, 1024);
         let body = null;
@@ -203,6 +282,39 @@ export class NowPlayingStore extends DurableObject {
       released TEXT, label TEXT, genre TEXT, art TEXT, src TEXT, sec INTEGER
     )`);
     this.sql.exec("CREATE INDEX IF NOT EXISTS plays_t ON plays(t)");
+    // Liner notes cache, one row per album (see lib/notes.js). No migration needed.
+    this.sql.exec("CREATE TABLE IF NOT EXISTS notes (k TEXT PRIMARY KEY, t INTEGER NOT NULL, data TEXT NOT NULL)");
+    // Lyrics cache, one row per track (see handleLyrics). No migration needed.
+    this.sql.exec("CREATE TABLE IF NOT EXISTS lyrics (k TEXT PRIMARY KEY, t INTEGER NOT NULL, found INTEGER, body TEXT)");
+  }
+
+  async getNotes(k) {
+    const rows = this.sql.exec("SELECT t, data FROM notes WHERE k = ?", k).toArray();
+    if (!rows.length) return null;
+    try {
+      return { t: rows[0].t, data: JSON.parse(rows[0].data) };
+    } catch {
+      return null;
+    }
+  }
+
+  async putNotes(k, data) {
+    this.sql.exec("INSERT OR REPLACE INTO notes (k, t, data) VALUES (?, ?, ?)", k, Date.now(), JSON.stringify(data));
+    return { ok: true };
+  }
+
+  async lyricsGet(k) {
+    const row = this.sql.exec("SELECT t, found, body FROM lyrics WHERE k = ?", k).toArray()[0];
+    if (!row) return null;
+    const ttl = row.found ? 30 * 86400000 : 86400000;
+    if (Date.now() - row.t > ttl) return null;
+    try { return JSON.parse(row.body); } catch { return null; }
+  }
+
+  async lyricsPut(k, value) {
+    this.sql.exec("INSERT OR REPLACE INTO lyrics (k, t, found, body) VALUES (?, ?, ?, ?)", k, Date.now(), value.found ? 1 : 0, JSON.stringify(value));
+    // Keep the table small: drop entries untouched for 60 days.
+    this.sql.exec("DELETE FROM lyrics WHERE t < ?", Date.now() - 60 * 86400000);
   }
 
   async allow(kind) {
@@ -237,6 +349,7 @@ export class NowPlayingStore extends DurableObject {
     if (sameAsCurrent) {
       // A quiet passage looked like a gap, or a periodic check: same record, carry on.
       now.state = "playing";
+      if (now.track && match.offset != null) { now.track.offset = match.offset; now.track.syncAt = match.syncAt; }
       now.endedAt = null;
       now.closed = false;
       now.updated = t;

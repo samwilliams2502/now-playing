@@ -23,6 +23,14 @@ Subset to the characters the app uses and converted to WOFF/WOFF2. All three are
 
 Under the OFL the fonts may be bundled with software but not sold on their own. None of the three declares a Reserved Font Name, so the subsets keep their original names and copyright notices.
 
+## Data shown at runtime
+
+Not shipped in this repo, but fetched by your Worker for liner notes and lyrics:
+
+- **MusicBrainz** metadata, CC0. https://musicbrainz.org
+- **LRCLIB** lyrics, fetched for display only and not stored beyond a 30-day cache. Lyrics remain the copyright of their owners. https://lrclib.net
+- **Wikipedia** article text, CC BY-SA 4.0. The app credits the article title and licence under the text. https://en.wikipedia.org
+
 ## Trademarks
 
 Shazam is a trademark of Apple Inc. AudioTag is a service of its respective owner. This project is not affiliated with, endorsed by or sponsored by either.

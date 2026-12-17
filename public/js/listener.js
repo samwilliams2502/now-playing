@@ -203,6 +203,9 @@ import { Detector } from "./detector.js?v=2";
   async function identify(p) {
     const t0 = performance.now();
     const samples = lastSeconds(CFG.windowSec);
+    // When this clip started, on this device's clock. Shazam's offset is the song position
+    // at the clip's start, so together they say where in the song we are (synced lyrics).
+    const clipStart = Date.now() - CFG.windowSec * 1000;
     const sig = DecodedSignature.new(samples, sr, 1);
     const body = JSON.stringify({ uri: sig.uri, samplems: sig.samplems, context: p.context });
     sig.free();
@@ -218,6 +221,7 @@ import { Detector } from "./detector.js?v=2";
 
     if (res.match) {
       log("MATCH " + res.match.artist + " - " + res.match.title + (res.log ? " logged=" + res.log.logged : ""));
+      if (res.match.offset != null) res.match.syncAt = clipStart;
       return accept(res.match, res.log, "shazam");
     }
     if (res.httpStatus === 429) {
@@ -304,6 +308,9 @@ import { Detector } from "./detector.js?v=2";
       // Same record as before (e.g. identified again from standby): put it back on screen.
       if (!current || current.key !== match.key) {
         current = Object.assign({}, match, { playId: logRes && logRes.playId, since: (logRes && logRes.since) || Date.now() });
+      } else if (match.syncAt) {
+        // Same record, fresh position: lets the lyrics resync.
+        current = Object.assign({}, current, { offset: match.offset, syncAt: match.syncAt });
       }
       display.update({ state: "playing", track: current, playId: current.playId, since: current.since, searching: false });
     }

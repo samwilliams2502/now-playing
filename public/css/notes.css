@@ -1,0 +1,57 @@
+/* Liner notes pane (js/notes.js): the back of a record sleeve.
+   Same rules as np.css: nothing newer than iOS 10 Safari. */
+.np-pane-notes .ln-scroll {
+  position: absolute; left: 0; right: 0; top: 0; bottom: 0;
+  overflow-y: auto; -webkit-overflow-scrolling: touch;
+}
+.ln-sheet { padding: 2.6vh 3.2vh 3.4vh; color: var(--ink); }
+.ln-cat {
+  font-family: "NP Panel", sans-serif; font-size: 1.1vh; letter-spacing: .32em; color: var(--ink-soft);
+  display: -webkit-box; display: -webkit-flex; display: flex; -webkit-justify-content: space-between; justify-content: space-between;
+  margin-bottom: 1.6vh;
+}
+.ln-cat span + span { margin-left: 2vh; white-space: nowrap; }
+.ln-title {
+  font-family: "NP Display", Georgia, serif; font-weight: 900; font-size: 4.6vh; line-height: 1; letter-spacing: -.01em;
+  margin: 0 0 .9vh;
+}
+.ln-artist { font-family: "NP Display", Georgia, serif; font-style: italic; font-weight: 500; font-size: 2.6vh; color: var(--rust); margin-bottom: 1.8vh; }
+.ln-year { font-style: normal; font-family: "NP Panel", sans-serif; font-size: 1.4vh; letter-spacing: .2em; color: var(--ink-soft); vertical-align: .2vh; }
+.ln-rule { height: .5vh; border-top: .22vh solid var(--ink); border-bottom: .1vh solid var(--ink); margin-bottom: 1.8vh; opacity: .85; }
+.ln-credits { font-size: 1.75vh; line-height: 1.45; margin-bottom: 1.6vh; }
+/* Landscape: the card is a narrow column, so labels sit above their values. */
+.ln-row { margin-bottom: 1vh; }
+.ln-k {
+  font-family: "NP Panel", sans-serif; font-size: 1vh; letter-spacing: .24em; text-transform: uppercase; color: var(--rust);
+  padding-bottom: .2vh;
+}
+.ln-v { -webkit-flex: 1; flex: 1; min-width: 0; }
+.ln-personnel { margin-bottom: 2vh; }
+.ln-personnel .ln-k { margin-bottom: .8vh; }
+.ln-personnel ul {
+  list-style: none; margin: 0; padding: 0; font-size: 1.6vh; line-height: 1.4;
+}
+.ln-personnel li { -webkit-column-break-inside: avoid; break-inside: avoid; margin-bottom: .35vh; }
+.ln-personnel b { font-weight: 700; }
+.ln-story {
+  border-top: .12vh solid rgba(42, 24, 13, .45); padding-top: 1.8vh;
+  font-family: "NP Display", Georgia, serif; font-weight: 600; font-size: 1.95vh; line-height: 1.5; color: #3a2414;
+}
+.ln-story p { margin: 0 0 1.3vh; text-align: justify; -webkit-hyphens: auto; hyphens: auto; }
+.ln-story p:first-child:first-letter {
+  float: left; font-weight: 900; font-size: 5.6vh; line-height: .85; margin: .5vh 1vh 0 0; color: var(--rust);
+}
+.ln-note { font-size: 1.7vh; color: var(--ink-soft); font-style: italic; border-top: .12vh solid rgba(42, 24, 13, .35); padding-top: 1.6vh; }
+.ln-src { margin-top: 2vh; font-family: "NP Panel", sans-serif; font-size: .95vh; letter-spacing: .18em; color: var(--ink-soft); opacity: .8; line-height: 1.7; text-transform: uppercase; }
+.ln-empty { position: absolute; left: 0; right: 0; top: 40%; text-align: center; padding: 0 4vh; color: var(--ink-soft); }
+.ln-emptyhead { font-family: "NP Display", Georgia, serif; font-weight: 900; font-size: 3.6vh; color: var(--ink); margin-bottom: 1vh; }
+.ln-empty p { font-size: 1.8vh; margin: 0; }
+@media (orientation: portrait) {
+  .ln-row { display: -webkit-box; display: -webkit-flex; display: flex; margin-bottom: .3vh; }
+  .ln-k { width: 13vh; -webkit-flex: none; flex: none; padding-top: .5vh; padding-bottom: 0; }
+  .ln-personnel .ln-k { width: auto; }
+  .ln-personnel ul { -webkit-column-count: 2; -moz-column-count: 2; column-count: 2; -webkit-column-gap: 3vh; column-gap: 3vh; }
+  .ln-title { font-size: 3.8vh; }
+  .ln-personnel ul { font-size: 1.45vh; }
+  .ln-story { font-size: 1.7vh; }
+}
