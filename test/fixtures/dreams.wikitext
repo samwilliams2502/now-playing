@@ -1,0 +1,23 @@
+{{Short description|1977 single by Fleetwood Mac}}
+{{Infobox song
+| name          = Dreams
+| type          = single
+| artist        = [[Fleetwood Mac]]
+| album         = [[Rumours (album)|Rumours]]
+| b-side        = [[Songbird (Fleetwood Mac song)|Songbird]]
+| released      = 24 March 1977
+| recorded      = 1976
+| studio        = {{ubl|[[Record Plant]] (Sausalito)|[[Wally Heider Studios#Background|Wally Heider's Studio 3]] (Hollywood)}}
+| genre         = * [[Soft rock]]<ref>{{cite magazine|first= Gilbert |last= Cruz |title= All-Time 100 Songs – 'Dreams' |magazine= [[Time (magazine)|Time]]}}</ref>
+| length        = 4:14
+| label         = [[Warner Bros. Records|Warner Bros.]]
+| songwriter    = [[Stevie Nicks]]
+| producer      = {{hlist|[[Fleetwood Mac]]|[[Ken Caillat]]|[[Richard Dashut]]}}
+| module        = {{Extra chronology
+ | artist     = Fleetwood Mac British
+ | title      = Dreams
+}}{{Audio sample
+ | type       = single
+ | file       = Dreams by Fleetwood Mac.ogg
+}}{{External music video|header=Official audio|1={{YouTube|5oWyMakvQew|"Dreams" (2004 Remaster)}}}}
+}}
