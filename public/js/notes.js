@@ -135,6 +135,16 @@
     el.setAttribute("data-k", curKey);
     el.innerHTML = h.join("");
     if (keep) el.firstChild.scrollTop = keep;
+    if (visible) kick();
+  }
+
+  // iOS Safari can build a touch scroller that never scrolls when it was made while its pane
+  // was hidden (display:none). Re-applying the overflow once the pane is showing fixes it.
+  function kick() {
+    var sc = el && el.firstChild;
+    if (!sc || sc.className !== "ln-scroll") return;
+    sc.style.overflowY = "hidden";
+    setTimeout(function () { sc.style.overflowY = ""; }, 30);
   }
 
   var MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -167,6 +177,7 @@
     },
     show: function () {
       visible = true;
+      kick();
       if (cur && !cached(curKey)) fetchNotes(cur, curKey);
     },
     hide: function () { visible = false; }

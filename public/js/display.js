@@ -626,7 +626,7 @@
     if (!sheet) {
       sheet = document.createElement("div");
       sheet.className = "np-sheet";
-      sheet.innerHTML = '<button class="np-sheet-close" type="button">CLOSE</button><iframe src="about:blank"></iframe>';
+      sheet.innerHTML = '<button class="np-sheet-close" type="button" aria-label="Close"><i></i></button><iframe src="about:blank"></iframe>';
       document.body.appendChild(sheet);
       sheet.querySelector(".np-sheet-close").addEventListener("click", function (e) {
         e.stopPropagation();
