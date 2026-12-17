@@ -21,7 +21,7 @@
   --brown: #5a321b;
   --olive: #6d6a2b;
   --vinyl: #131010;
-  --s: 52vh; /* sleeve size */
+  --s: 47vh; /* sleeve size */
 }
 
 html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: var(--paper); }
@@ -48,13 +48,13 @@ body { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent;
 
 .np-deck {
   position: absolute; left: 0; top: 50%;
-  width: calc(var(--s) * 1.53); height: var(--s);
+  width: calc(var(--s) * 1.704); height: var(--s);
   margin-top: calc(var(--s) * -0.5);
 }
 
 /* the record */
 .np-disc-wrap {
-  position: absolute; left: 29.4%; top: 3%; width: 61.4%; height: 94%;
+  position: absolute; left: 36.62%; top: 3%; width: 55.16%; height: 94%;
   border-radius: 50%;
   box-shadow: 0 1.2vh 2.4vh rgba(40, 20, 5, .45), 0 .3vh .5vh rgba(40, 20, 5, .4);
 }
@@ -73,7 +73,7 @@ body { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent;
 
 /* the sleeve */
 .np-sleeve {
-  position: absolute; left: 0; top: 0; width: 65.36%; height: 100%;
+  position: absolute; left: 0; top: 0; width: 58.69%; height: 100%;
   background: var(--paper-lt);
   box-shadow: .25vh .25vh 0 rgba(255,255,255,.35) inset, 0 1.4vh 3vh rgba(40, 20, 5, .45), .4vh .6vh .6vh rgba(40, 20, 5, .3);
   overflow: hidden;
@@ -99,9 +99,9 @@ body { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent;
 .np-sleeve.dim img.on { opacity: .55; }
 
 /* the tonearm */
-.np-arm-base { position: absolute; left: 88.2%; top: -4%; width: 13.07%; height: 100%; }
+.np-arm-base { position: absolute; left: 89.38%; top: -4%; width: 11.74%; height: 100%; }
 .np-arm {
-  position: absolute; left: 88.2%; top: -4%; width: 13.07%; height: 100%;
+  position: absolute; left: 89.38%; top: -4%; width: 11.74%; height: 100%;
   -webkit-transform-origin: 50% 14%; transform-origin: 50% 14%;
   -webkit-transform: rotate(0deg); transform: rotate(0deg);
   -webkit-transition: -webkit-transform 2.2s cubic-bezier(.45, .05, .3, 1); transition: transform 2.2s cubic-bezier(.45, .05, .3, 1);
@@ -111,12 +111,12 @@ body { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent;
 .np-arm:before { content: ""; position: absolute; left: -60%; right: -60%; top: 8%; bottom: 0; }
 .np-arm { cursor: grab; touch-action: none; }
 .np-arm.on { -webkit-transform: rotate(23.5deg); transform: rotate(23.5deg); }
-.np-rest { position: absolute; left: 91.2%; top: 76%; width: 6.5%; height: 12%; }
+.np-rest { position: absolute; left: 92.08%; top: 76%; width: 5.84%; height: 12%; }
 
 /* ---------- words ---------- */
 .np-info {
   position: absolute; top: 50%; right: 4.5vh;
-  left: calc(var(--s) * 1.6);
+  left: calc(var(--s) * 1.774);
   -webkit-transform: translateY(-50%); transform: translateY(-50%);
 }
 .np-fade { -webkit-transition: opacity .7s ease, -webkit-transform .7s ease; transition: opacity .7s ease, transform .7s ease; }
@@ -297,9 +297,9 @@ body { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent;
 
 /* ---------- portrait ---------- */
 @media (orientation: portrait) {
-  .np { --s: 52vw; }
+  .np { --s: 47vw; }
   .np-stage { left: 12vh; right: 4vh; top: 9vh; bottom: 15vh; }
-  .np-deck { top: 2vh; margin-top: 0; left: 50%; margin-left: calc(var(--s) * -0.76); }
+  .np-deck { top: 2vh; margin-top: 0; left: 50%; margin-left: calc(var(--s) * -0.852); }
   .np-info { left: 2vw; right: 2vw; top: calc(var(--s) + 6vh); -webkit-transform: none; transform: none; }
   .np-spine { display: none; }
   .np-face { padding: 0 1.6vw; }
@@ -330,7 +330,7 @@ body { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent;
 /* ---------- pop-up panes (js/panes.js): a card over the words column ---------- */
 .np-pop {
   position: absolute; z-index: 6; top: -2vh; bottom: -1vh; right: 2vh;
-  left: calc(var(--s) * 1.56);
+  left: calc(var(--s) * 1.734);
   background-color: var(--paper-lt);
   background-image:
     url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .25  0 0 0 0 .15  0 0 0 0 .05  0 0 0 .4 0'/></filter><rect width='200' height='200' filter='url(%23n)' opacity='.35'/></svg>"),
