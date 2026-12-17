@@ -193,7 +193,7 @@ body { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent;
 .np-vu svg { width: 100%; height: 100%; display: block; }
 
 .np-dial {
-  -webkit-flex: 1; flex: 1; position: relative; border-radius: .5vh; overflow: hidden; margin: .4vh .4vh 0;
+  -webkit-flex: 1; flex: 1; min-width: 0; height: 10.4vh; position: relative; margin: 0 0 0 2vh; border-radius: .5vh; overflow: hidden;
   background: linear-gradient(180deg, #160d07 0%, #2a170b 45%, #1a0f08 100%);
   box-shadow: 0 0 0 .35vh #2a2724, 0 0 0 .55vh #9b978e, inset 0 .8vh 1.6vh rgba(0,0,0,.7);
 }
@@ -207,18 +207,18 @@ body { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent;
 .np-dial-text b { font-weight: normal; color: #fff0c8; }
 .np-glass { position: absolute; left: 0; right: 0; top: 0; height: 45%; background: linear-gradient(180deg, rgba(255,255,255,.12), rgba(255,255,255,0)); pointer-events: none; }
 
-/* The dial with its lamp row engraved on the metal just below it */
-.np-dialcol { -webkit-flex: 1; flex: 1; min-width: 0; margin: 0 0 0 1.6vh; height: 11.2vh;
-  display: -webkit-box; display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; -webkit-box-orient: vertical; }
-.np-lamps { -webkit-flex: none; flex: none; margin-top: 1.1vh; padding-left: .4vh; white-space: nowrap; }
-.np-lamp { display: inline-block; margin-right: 2.6vh; }
-.np-lamp b { font-weight: normal; vertical-align: .1vh; }
+/* Indicator lamps stacked between the meter and the dial, legends engraved beside them */
+.np-lamps { -webkit-flex: none; flex: none; margin-left: 2.4vh; height: 10.4vh;
+  display: -webkit-box; display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; -webkit-box-orient: vertical;
+  -webkit-justify-content: space-between; justify-content: space-between; padding: .5vh 0; box-sizing: border-box; }
+.np-lamp { white-space: nowrap; line-height: 2vh; }
 .np-lamp i {
-  display: inline-block; width: 1.2vh; height: 1.2vh; border-radius: 50%; margin-right: .8vh; vertical-align: -.05vh;
-  background: #4a2a18; box-shadow: inset 0 .15vh .3vh rgba(0,0,0,.6), 0 .1vh 0 rgba(255,255,255,.6);
+  display: inline-block; vertical-align: middle; margin: -.2vh 1vh 0 0; width: 1.6vh; height: 1.6vh; border-radius: 50%;
+  background: #4a2a18; box-shadow: inset 0 .2vh .4vh rgba(0,0,0,.6), 0 .1vh 0 rgba(255,255,255,.6);
 }
-.np-lamp.on i { background: radial-gradient(circle at 40% 35%, #fff1c4 0%, #ffbf3a 35%, #d06a10 100%); box-shadow: 0 0 1vh .25vh rgba(255, 170, 40, .75), 0 .1vh 0 rgba(255,255,255,.6); }
-.np-lamp.red.on i { background: radial-gradient(circle at 40% 35%, #ffd9c4 0%, #ff5a2a 40%, #a8200c 100%); box-shadow: 0 0 1vh .25vh rgba(255, 70, 30, .7), 0 .1vh 0 rgba(255,255,255,.6); }
+.np-lamp span { vertical-align: middle; }
+.np-lamp.on i { background: radial-gradient(circle at 40% 35%, #fff1c4 0%, #ffbf3a 35%, #d06a10 100%); box-shadow: 0 0 1.2vh .3vh rgba(255, 170, 40, .75), 0 .1vh 0 rgba(255,255,255,.6); }
+.np-lamp.red.on i { background: radial-gradient(circle at 40% 35%, #ffd9c4 0%, #ff5a2a 40%, #a8200c 100%); box-shadow: 0 0 1.2vh .3vh rgba(255, 70, 30, .7), 0 .1vh 0 rgba(255,255,255,.6); }
 .np-lamp.blink.on i { -webkit-animation: np-blink 1.1s steps(2, start) infinite; animation: np-blink 1.1s steps(2, start) infinite; }
 
 /* Key bank: labelled groups of latching piano keys */
@@ -306,9 +306,10 @@ body { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent;
   .np-dial-text { font-size: 1.35vw; left: 1.6vw; right: 1.6vw; }
   .np-title { font-size: 6.2vh; }
   .np-artist { font-size: 3.3vh; }
-  .np-dialcol { margin-left: 1.4vw; height: 11vh; }
-  .np-lamp { margin-right: 1.8vw; }
-  .np-lamp b { font-size: 1.1vw; letter-spacing: .16em; }
+  .np-lamps { margin-left: 1.8vw; height: 10vh; }
+  .np-lamp i { margin-right: .9vw; }
+  .np-lamp span { font-size: 1.05vw; letter-spacing: .14em; }
+  .np-dial { height: 10vh; margin-left: 1.8vw; }
   .np-panel { height: 14vh; }
   .np-vu { width: 13vw; height: 7.8vw; }
   .np-bank { height: 11vh; }
