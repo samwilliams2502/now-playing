@@ -189,11 +189,11 @@
     for (var h = 0; h <= 24; h++) {
       var x = 40 + h * (920 / 24);
       var major = h % 3 === 0;
-      s.push('<line x1="' + x.toFixed(1) + '" y1="30" x2="' + x.toFixed(1) + '" y2="' + (major ? 46 : 38) + '" stroke="#ffb54a" stroke-opacity="' + (major ? ".9" : ".5") + '" stroke-width="' + (major ? 2.4 : 1.4) + '" vector-effect="non-scaling-stroke"/>');
+      s.push('<line x1="' + x.toFixed(1) + '" y1="16" x2="' + x.toFixed(1) + '" y2="' + (major ? 34 : 26) + '" stroke="#ffb54a" stroke-opacity="' + (major ? ".9" : ".5") + '" stroke-width="' + (major ? 2.4 : 1.4) + '" vector-effect="non-scaling-stroke"/>');
     }
-    s.push('<line x1="40" y1="30" x2="960" y2="30" stroke="#ffb54a" stroke-opacity=".5" stroke-width="1" vector-effect="non-scaling-stroke"/>');
+    s.push('<line x1="40" y1="16" x2="960" y2="16" stroke="#ffb54a" stroke-opacity=".5" stroke-width="1" vector-effect="non-scaling-stroke"/>');
     s.push('<g class="np-dial-dots"></g>');
-    s.push('<g class="np-pointer"><rect x="-2.5" y="24" width="5" height="46" fill="#ff4a1c"/><rect x="-7" y="24" width="14" height="46" fill="#ff4a1c" opacity=".22"/></g>');
+    s.push('<g class="np-pointer"><rect x="-2.5" y="6" width="5" height="62" fill="#ff4a1c"/><rect x="-7" y="6" width="14" height="62" fill="#ff4a1c" opacity=".22"/></g>');
     s.push("</svg>");
     return s.join("");
   }
@@ -241,13 +241,14 @@
       '<div class="np-wood"></div>' +
       '<div class="np-face">' +
       '<div class="np-vu">' + vuSVG() + "</div>" +
+      '<div class="np-dialcol">' +
       '<div class="np-dial"><div class="np-dial-glow"></div>' + dialSVG() +
-      '<div class="np-lamps">' +
-      '<span class="np-lamp l-signal"><i></i>Signal</span>' +
-      '<span class="np-lamp blink l-search"><i></i>Search</span>' +
-      '<span class="np-lamp red l-lock"><i></i>Locked</span>' +
-      "</div>" +
       '<div class="np-dial-text"></div><div class="np-glass"></div></div>' +
+      '<div class="np-lamps">' +
+      '<span class="np-lamp l-signal"><i></i><b class="np-engr">Signal</b></span>' +
+      '<span class="np-lamp blink l-search"><i></i><b class="np-engr">Search</b></span>' +
+      '<span class="np-lamp red l-lock"><i></i><b class="np-engr">Locked</b></span>' +
+      "</div></div>" +
       '<div class="np-bank">' +
       '<div class="np-group np-group-tune" style="display:none"><div class="np-engr np-group-l">Tuning</div><div class="np-keys">' +
       '<button class="np-key np-seek" type="button"><i></i><span>Seek</span></button></div></div>' +
@@ -441,7 +442,7 @@
       w.artist = "Tap anywhere to switch on.";
       if (t) w.meta = metaRows([["Last on", t.title + " — " + t.artist]]);
     } else if (s.state === "idle") {
-      w.kicker = s.micOff ? "Needle up \u00b7 mic off" : "Standby";
+      w.kicker = s.micOff ? "Needle up \u00b7 paused" : "Standby";
       w.title = "Drop the needle.";
       w.artist = s.micOff ? "Swing the tonearm back onto the record to listen." : t ? "Last on the turntable:" : "Waiting for a record.";
       if (t) w.meta = metaRows([["Track", t.title], ["Artist", t.artist], ["Album", t.album]]);
@@ -579,7 +580,7 @@
     for (var i = 0; i < today.length; i++) {
       var d = new Date(today[i].t);
       var x = 40 + ((d.getHours() * 60 + d.getMinutes()) / 1440) * 920;
-      g.push('<rect x="' + (x - 1.6).toFixed(1) + '" y="50" width="3.2" height="10" fill="#ffd48a" opacity=".85"/>');
+      g.push('<rect x="' + (x - 1.6).toFixed(1) + '" y="40" width="3.2" height="12" fill="#ffd48a" opacity=".85"/>');
     }
     this.el.dots.innerHTML = "";
     // innerHTML on SVG groups isn't in iOS 10, so parse it as a fragment.

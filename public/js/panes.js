@@ -44,10 +44,11 @@
     root = display.root;
     var stage = root.querySelector(".np-stage");
     card = document.createElement("div");
-    card.className = "np-pop";
+    card.className = "np-pop" + (card.className.indexOf("has-now") >= 0 ? " has-now" : "");
     card.innerHTML =
       '<div class="np-pop-head"><div class="np-pop-tabs"></div>' +
       '<button class="np-pop-close" type="button" aria-label="Close">&times;</button></div>' +
+      '<div class="np-pop-now"><span class="t"></span><span class="a"></span></div>' +
       '<div class="np-pop-body"></div>';
     stage.appendChild(card);
     tabsEl = card.querySelector(".np-pop-tabs");
@@ -137,7 +138,7 @@
     }
     var wasOpen = isOpen;
     isOpen = true;
-    card.className = "np-pop open";
+    card.className = "np-pop open" + (card.className.indexOf("has-now") >= 0 ? " has-now" : "");
     lightKeys();
     root.className = root.className.replace(/ pop-open/g, "") + " pop-open";
     if (!wasOpen || prev !== p) call(p, "show");
@@ -147,7 +148,7 @@
   function close() {
     if (!card || !isOpen) return;
     isOpen = false;
-    card.className = "np-pop";
+    card.className = "np-pop" + (card.className.indexOf("has-now") >= 0 ? " has-now" : "");
     lightKeys();
     root.className = root.className.replace(/ pop-open/g, "");
     call(find(active), "hide");
@@ -162,6 +163,13 @@
     if (k === viewKey) return;
     viewKey = k;
     lastView = { state: s.state, track: t, since: s.since, playId: s.playId };
+    // What's on, across the top of the card, so it isn't lost while the card covers it.
+    if (card) {
+      var on = t && t.title && (s.state === "playing" || s.state === "listening");
+      card.querySelector(".np-pop-now .t").textContent = on ? t.title : "";
+      card.querySelector(".np-pop-now .a").textContent = on ? t.artist || "" : "";
+      card.className = card.className.replace(/ has-now/g, "") + (on ? " has-now" : "");
+    }
     for (var i = 0; i < panes.length; i++) if (panes[i].mounted) call(panes[i], "track", lastView);
   }
 
