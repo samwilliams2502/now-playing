@@ -376,7 +376,6 @@ import { Detector } from "./detector.js?v=2";
     log("manual identify");
   };
   display.onArmDrop = () => display.onRecordTap();
-  display.showSeek();
   display.onArmLift = () => {
     // Needle up by hand: stop searching, cut the mic, standby until the arm goes back on.
     plan = null;
