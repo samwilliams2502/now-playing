@@ -1,6 +1,7 @@
 // The listener: runs on the iPad Air 2 (Safari 14). Keeps the mic open, spots the gap
 // between tracks, and fingerprints each new track once (with a couple of retries).
 // Safari 14 rules: no top-level await, no class fields, no ??= / ||=.
+// SOURCE switch: MIC (listen + Shazam) or SPOTIFY (ask Spotify what's playing; mic not used).
 
 import initShazamio, { DecodedSignature } from "../vendor/shazamio-core/shazamio-core.js";
 import { Detector } from "./detector.js?v=2";
@@ -59,7 +60,7 @@ import { Detector } from "./detector.js?v=2";
   });
 
   // ---------- server state ----------
-  let config = { audiotag: false, store: false };
+  let config = { audiotag: false, store: false, spotify: false };
   let current = null;     // the track on screen: { ...match, playId, since }
   let plays = [];
 
@@ -100,7 +101,7 @@ import { Detector } from "./detector.js?v=2";
     });
 
   // ---------- mic + ring buffer ----------
-  let ctx = null, stream = null, proc = null, source = null;
+  let ctx = null, stream = null, proc = null, micSource = null;
   let sr = 48000, ring = null, ringPos = 0, ringFilled = 0;
   let det = null;
   let audioT = 0; // seconds of audio processed
@@ -126,10 +127,10 @@ import { Detector } from "./detector.js?v=2";
     ring = new Float32Array(Math.round(CFG.ringSec * sr));
     ringPos = 0; ringFilled = 0;
     det = new Detector(CFG.detector);
-    source = ctx.createMediaStreamSource(stream);
+    micSource = ctx.createMediaStreamSource(stream);
     proc = ctx.createScriptProcessor(4096, 1, 1);
     proc.onaudioprocess = onAudio;
-    source.connect(proc);
+    micSource.connect(proc);
     proc.connect(ctx.destination); // iOS only fires onaudioprocess when connected; output is silent
     stream.getAudioTracks()[0].addEventListener("ended", () => { if (micOff) return; log("mic track ended"); showPower("The microphone was switched off. Tap to switch back on."); });
     log("mic open at " + sr + " Hz");
@@ -157,7 +158,7 @@ import { Detector } from "./detector.js?v=2";
     // In standby there's no music level yet, so read against the background instead.
     display.setLevel(det.state === "idle" ? det.level - det.floor - 14 : det.level - det.music - 2);
     if (ev) onEvent(ev);
-    const signal = det.state === "playing";
+    const signal = source === "mic" && det.state === "playing";
     if (signal !== display.s.signal) display.update({ signal });
     tick();
     if (debugEl) drawDebug();
@@ -172,12 +173,15 @@ import { Detector } from "./detector.js?v=2";
   let unknownAt = -1e9;      // audio time of the last give-up
 
   function onEvent(ev) {
+    if (source === "spotify") return; // Spotify says what's playing; the mic only drives the meter
     log("detector: " + ev + " (level " + det.level.toFixed(1) + ", music " + det.music.toFixed(1) + ", floor " + det.floor.toFixed(1) + ")");
     if (ev === "start" || ev === "track") {
       const cool = Math.max(0, unknownAt + 45 - audioT);
       plan = { onset: audioT, attempt: 0, nextAt: audioT + Math.max(CFG.retryAt[0], cool), context: "new", atTried: false, errors: 0 };
       postState("identifying");
-      if (current && ev === "track") display.update({ state: "playing", searching: true });
+      // Keep the current card up while we check (a re-check, or a quiet bit that looked like a stop);
+      // it only changes if the answer is a different song.
+      if (current && (ev === "track" || display.s.state === "playing")) display.update({ state: "playing", searching: true });
       else display.update({ state: "listening", track: null, playId: null, searching: true });
     } else if (ev === "gap") {
       // keep spinning; a gap might just be a quiet bit
@@ -209,7 +213,7 @@ import { Detector } from "./detector.js?v=2";
   }
 
   function tick() {
-    if (busy || !engineReady) return;
+    if (busy || !engineReady || source === "spotify") return;
     if (!plan && current && display.s.state === "playing" && det.state === "playing") {
       const due = checkDue();
       if (audioT >= due.at) {
@@ -363,6 +367,7 @@ import { Detector } from "./detector.js?v=2";
 
   // ---------- tap the record to identify now ----------
   display.onRecordTap = () => {
+    if (source === "spotify") { spStandby = false; display.update({ micOff: false, searching: true }); spPoll(); return; }
     if (micOff) { reopenMic(); return; }
     if (!det || busy) return;
     if (det.state !== "playing") {
@@ -376,8 +381,15 @@ import { Detector } from "./detector.js?v=2";
     log("manual identify");
   };
   display.onArmDrop = () => display.onRecordTap();
-  display.showSeek();
   display.onArmLift = () => {
+    if (source === "spotify") {
+      // Needle up: stop asking Spotify until the arm goes back on.
+      spStandby = true;
+      clearTimeout(spTimer);
+      display.setLevel(null);
+      display.update({ state: "idle", searching: false, signal: false, micOff: true });
+      return;
+    }
     // Needle up by hand: stop searching, cut the mic, standby until the arm goes back on.
     plan = null;
     if (det) det._go("idle");
@@ -387,6 +399,176 @@ import { Detector } from "./detector.js?v=2";
     display.update({ state: "idle", searching: false, signal: false, micOff: true });
   };
   display.onLog = () => NP.openLog();
+
+  // ---------- SOURCE: MIC or SPOTIFY ----------
+  // In Spotify mode the Worker asks Spotify what's playing (/api/spotify/now) and logs it
+  // exactly like a Shazam match, so the log, lyrics, notes and second screen work the same.
+  // progress_ms gives the exact song position, so synced lyrics line up without nudging.
+  let source = "mic";
+  try { if (localStorage.getItem("np.source") === "spotify") source = "spotify"; } catch (e) {}
+  let powered = false;
+  let spTimer = null, spBusy = false, spStandby = false, spPlaying = false;
+  const SP = { maxEvery: 8000, minEvery: 1500, pausedEvery: 10000, idleEvery: 20000, errorEvery: 30000 };
+
+  const srcEl = document.createElement("div");
+  srcEl.className = "np-source";
+  // A receiver-style INPUT selector standing on its side down the right edge, like the spine.
+  srcEl.innerHTML = '<span class="np-src-l">Input</span><div class="np-src-sw">' +
+    '<button type="button" class="np-srcb" data-src="mic">Mic</button><button type="button" class="np-srcb" data-src="spotify">Spotify</button></div>';
+  const noteEl = document.createElement("div");
+  noteEl.className = "np-src-note";
+  const stage = document.querySelector("#np .np-stage") || document.getElementById("np");
+  stage.appendChild(srcEl);
+  stage.appendChild(noteEl);
+  let noteTimer = null;
+  function note(msg, sticky) {
+    noteEl.textContent = msg || "";
+    noteEl.className = "np-src-note" + (msg ? " on" : "");
+    clearTimeout(noteTimer);
+    if (msg && !sticky) noteTimer = setTimeout(() => note(""), 7000);
+  }
+  function paintSource() {
+    const b = srcEl.querySelectorAll(".np-srcb");
+    for (let i = 0; i < b.length; i++) b[i].className = "np-srcb" + (b[i].getAttribute("data-src") === source ? " on" : "");
+  }
+  paintSource();
+  srcEl.addEventListener("click", (e) => {
+    e.stopPropagation(); // not a record tap
+    const b = e.target.closest ? e.target.closest(".np-srcb") : null;
+    if (b) setSource(b.getAttribute("data-src"));
+  });
+
+  function setSource(next) {
+    if (next === source) { if (next === "spotify" && powered) spPoll(); return; }
+    if (next === "spotify" && !config.spotify) {
+      // Ask again: the setting may have been added since this page loaded.
+      api("/api/config").then((c) => {
+        if (!c.error) config = c;
+        if (config.spotify) setSource("spotify");
+        else note("Spotify isn't switched on in the Worker yet: SPOTIFY_CLIENT_ID is missing.");
+      }).catch(() => note("Couldn't reach the server."));
+      return;
+    }
+    source = next;
+    try { localStorage.setItem("np.source", source); } catch (e) {}
+    paintSource();
+    log("source: " + source);
+    if (source === "spotify") {
+      plan = null;
+      if (det) det._go("idle");
+      display.update({ signal: false, searching: true });
+      spStandby = false;
+      if (powered) spPoll();
+    } else {
+      clearTimeout(spTimer);
+      spPlaying = false;
+      note("");
+      postState("idle");
+      display.setLevel(null);
+      display.update({ state: "idle", searching: false, micOff: false });
+      if (powered) {
+        micOff = false;
+        const live = stream && stream.getAudioTracks()[0] && stream.getAudioTracks()[0].readyState === "live";
+        if (!live) startMic().catch((err) => showPower("Couldn't open the microphone (" + (err && err.name ? err.name : err) + "). Tap to try again."));
+        else { det = new Detector(CFG.detector); ringFilled = 0; }
+      }
+    }
+  }
+
+  function spSchedule(ms) {
+    clearTimeout(spTimer);
+    spTimer = setTimeout(spPoll, ms);
+  }
+
+  function spPoll() {
+    if (source !== "spotify" || !powered || spStandby || spBusy) return;
+    if (document.hidden) return; // picked up again on visibilitychange
+    clearTimeout(spTimer);
+    spBusy = true;
+    const t0 = Date.now();
+    api("/api/spotify/now").catch((err) => ({ error: String(err), httpStatus: 0 })).then((res) => {
+      spBusy = false;
+      // Spotify's position was taken roughly half-way through the round trip.
+      spHandle(res, (t0 + Date.now()) / 2);
+    });
+  }
+
+  function spHandle(res, at) {
+    if (source !== "spotify" || spStandby) return;
+    if (res.httpStatus === 501) { note("Spotify isn't set up on this server yet: see the README."); setSource("mic"); return; }
+    if (res.linked === false) {
+      // Never linked, or Spotify ended the login (they expire after 6 months): log in.
+      note("Log in to Spotify...", true);
+      location.href = "/api/spotify/login";
+      return;
+    }
+    if (res.error) {
+      log("spotify: " + res.error);
+      note(/403|Premium/.test(res.error) ? "Spotify refused: the app owner needs Premium." : "Spotify didn't answer. Trying again.");
+      display.update({ searching: false });
+      spSchedule(res.retryAfter ? res.retryAfter * 1000 : SP.errorEvery);
+      return;
+    }
+    if (!res.playing) {
+      spPlaying = false;
+      display.setLevel(null);
+      if (display.s.state === "playing" || display.s.searching) display.update({ state: "idle", searching: false, signal: false });
+      spSchedule(res.match ? SP.pausedEvery : SP.idleEvery);
+      return;
+    }
+    spPlaying = true;
+    note("");
+    const match = res.match;
+    match.syncAt = at;
+    const changed = !current || current.key !== match.key || (res.log && res.log.logged);
+    if (changed) {
+      log("SPOTIFY " + match.artist + " - " + match.title + (res.log ? " logged=" + res.log.logged : ""));
+      accept(match, res.log, "spotify");
+    } else {
+      // Same song: only move the lyrics if Spotify's position disagrees (a seek, or a resume).
+      const guess = current.offset != null && current.syncAt ? current.offset + (at - current.syncAt) / 1000 : null;
+      const drift = guess == null ? 99 : Math.abs(guess - match.offset);
+      if (drift > 1.2 || display.s.state !== "playing") {
+        current = Object.assign({}, current, { offset: match.offset, syncAt: match.syncAt, duration: match.duration });
+        display.update({ state: "playing", track: current, playId: current.playId, since: current.since, searching: false });
+      } else if (display.s.searching) display.update({ searching: false });
+    }
+    // Poll every few seconds (to catch skips), and right after the song should end.
+    const left = (res.durationMs || 0) - (res.progressMs || 0);
+    spSchedule(left > 0 ? Math.max(SP.minEvery, Math.min(SP.maxEvery, left + 800)) : SP.maxEvery);
+  }
+
+  // No mic in Spotify mode, so keep the VU needle alive while a song plays.
+  setInterval(() => {
+    if (source !== "spotify" || !powered || spStandby || !spPlaying) return;
+    if (stream && det && !micOff) return; // a mic is open anyway: let it drive the meter
+    display.setLevel(-5 + Math.random() * 6);
+  }, 180);
+
+  // Back from Spotify's login page.
+  (function () {
+    const r = params.get("spotify");
+    if (!r) return;
+    history.replaceState(null, "", location.pathname);
+    const msgs = {
+      linked: "Spotify linked. Tap to switch on.",
+      denied: "Spotify login cancelled.",
+      expired: "That login link expired: tap SPOTIFY to try again.",
+      error: "Spotify login failed: check the Client ID and redirect URI.",
+      off: "Spotify isn't set up on this server yet.",
+    };
+    if (r === "linked") {
+      source = "spotify";
+      try { localStorage.setItem("np.source", "spotify"); } catch (e) {}
+      paintSource();
+    } else if (source === "spotify") {
+      source = "mic";
+      try { localStorage.setItem("np.source", "mic"); } catch (e) {}
+      paintSource();
+    }
+    note(msgs[r] || "", r !== "linked");
+    if (msgs[r]) powerMsg.textContent = msgs[r];
+  })();
 
   // ---------- power on (needs a tap: iOS only opens the mic from a user gesture) ----------
   let video = null;
@@ -409,6 +591,8 @@ import { Detector } from "./detector.js?v=2";
   }
 
   function showPower(msg) {
+    powered = false;
+    clearTimeout(spTimer);
     powerMsg.textContent = msg || "";
     power.className = "np-power";
     display.update({ state: "off", signal: false, searching: false });
@@ -424,6 +608,15 @@ import { Detector } from "./detector.js?v=2";
         ctx = new Ctx(); // must be created inside the tap
       }
       ctx.resume();
+      powered = true;
+      if (source === "spotify") {
+        // No mic needed (and no permission prompt): Spotify tells us what's on.
+        display.update({ state: "idle", searching: true, micOff: false });
+        spStandby = false;
+        spPoll();
+        log("powered on (Spotify)");
+        return;
+      }
       const live = stream && stream.getAudioTracks()[0] && stream.getAudioTracks()[0].readyState === "live";
       micOff = false;
       if (!live) await startMic();
@@ -438,7 +631,7 @@ import { Detector } from "./detector.js?v=2";
 
   // If iOS suspends audio (a call, Siri, the app going to the background), offer the knob again.
   setInterval(() => {
-    if (!ctx || power.className.indexOf("gone") < 0) return;
+    if (!ctx || power.className.indexOf("gone") < 0 || source === "spotify") return;
     if (ctx.state === "suspended" || ctx.state === "interrupted" || Date.now() - lastBlockAt > 5000) {
       ctx.resume().catch(() => {});
       if (Date.now() - lastBlockAt > 8000) showPower("Audio paused. Tap to switch back on.");
@@ -446,6 +639,7 @@ import { Detector } from "./detector.js?v=2";
   }, 3000);
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden && ctx) ctx.resume().catch(() => {});
+    if (!document.hidden && source === "spotify" && powered && !spStandby) spPoll();
   });
 
   // ---------- debug overlay (?debug=1) ----------
@@ -468,6 +662,6 @@ import { Detector } from "./detector.js?v=2";
     debugEl.textContent = "debug on";
   }
 
-  showPower("");
+  showPower(powerMsg.textContent);
   setInterval(refreshPlays, 5 * 60 * 1000);
 })();

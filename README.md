@@ -31,6 +31,7 @@ It's self-hosted: you deploy your own copy to Cloudflare's free plan in a couple
 - **Second screen.** Any other device can mirror what's playing, down to an iPad 4 on iOS 10.
 - **Free to run.** One Cloudflare Worker and one SQLite Durable Object, both on the free plan and created automatically on deploy.
 - **Optional AudioTag fallback** for tracks Shazam can't find.
+- **Optional Spotify source.** Flip the SOURCE switch to SPOTIFY and the display follows what your Spotify account is playing, exactly and instantly, with lyrics synced to Spotify's own position. No mic needed.
 
 ## Deploy
 
@@ -145,6 +146,32 @@ Used only after Shazam has missed three times on a track. Unlike Shazam it needs
 
 Secrets survive redeploys. Delete the secret to switch it off.
 
+## Optional: Spotify source
+
+The SOURCE switch on the turntable plinth picks where the track comes from: **MIC** (listen and fingerprint, the default) or **SPOTIFY** (ask Spotify what your account is playing). In Spotify mode the mic isn't used, the track and position are exact, and plays are logged and shown on the second screen just like heard ones.
+
+You need **Spotify Premium**: since February 2026 Spotify only lets Premium accounts own a development-mode app (up to 5 users, which is plenty for one household). It's free otherwise.
+
+1. Go to [developer.spotify.com/dashboard](https://developer.spotify.com/dashboard), log in, and **Create app**. Any name and description. **Redirect URI**: `https://<your-worker>/api/spotify/callback` (your Worker's exact address, https). Tick **Web API**, accept the terms, **Save**.
+2. Open the app's **Settings** and copy the **Client ID**. You don't need the client secret: login uses PKCE.
+3. Under **User Management**, add the name and email of the Spotify account you'll listen on (the owner's own account usually works without this, but adding it does no harm).
+4. Add the Client ID to the Worker as a secret named `SPOTIFY_CLIENT_ID`: Cloudflare dashboard → Workers & Pages → your Worker → **Settings** → **Variables and Secrets** → **Add**, type **Secret**. Or:
+   ```
+   npx wrangler secret put SPOTIFY_CLIENT_ID
+   ```
+5. `https://<your-worker>/api/config` should now say `"spotify": true`.
+6. On the listener, tap **SPOTIFY**. The first time, it opens Spotify's login page; agree, and you're sent back. If the listener runs as a Home Screen app, the login may finish in Safari instead: that's fine, the login is kept by the Worker, so go back to the app and tap SPOTIFY again.
+
+How it behaves:
+
+- It asks Spotify every 8 s while a song plays (to catch skips) and again just after the song should end, every 10 s while paused, every 20 s when nothing's on. Calls from several screens within 2 s share one Spotify request.
+- Pausing Spotify puts the deck in standby; resuming the same song carries on the same log entry. Starting a song again from the top logs a new play.
+- Lifting the tonearm stops asking Spotify until you put it back.
+- Spotify ends a login 6 months after you first linked it. When that happens, tapping SPOTIFY just takes you through the login again.
+- To unlink, send a `POST` to `/api/spotify/unlink` from the listener page, or remove the app's access at [spotify.com/account/apps](https://www.spotify.com/account/apps/).
+
+Plays logged from Spotify use Spotify's track IDs, so the same song heard through the mic and played on Spotify count as two different tracks in the stats.
+
 ## Liner notes
 
 Works out of the box, no key needed. The Worker looks the album up on MusicBrainz and English Wikipedia the first time it's played, caches the result for 180 days (7 days if nothing was found), and caps lookups at 40 an hour and 300 a day. Wikipedia text is shown with its source and licence (CC BY-SA 4.0).
@@ -159,7 +186,7 @@ Lyrics are copyrighted by their writers and publishers. This project doesn't inc
 
 ## Privacy and limits
 
-- Your play log lives in your own Cloudflare account. Nothing is sent anywhere except fingerprints to Shazam, artist, album and track names to MusicBrainz and Wikipedia for liner notes and to LRCLIB for lyrics, and, if you switch it on, clips to AudioTag.
+- Your play log lives in your own Cloudflare account. Nothing is sent anywhere except fingerprints to Shazam, artist, album and track names to MusicBrainz and Wikipedia for liner notes and to LRCLIB for lyrics, and, if you switch them on, clips to AudioTag and "what's playing" requests to Spotify (the Spotify login token stays in your Durable Object).
 - **There's no login.** The API refuses calls from other websites, but that's a browser check, not a password: anyone who knows your URL can open your Listening Log and could send requests to your Worker with a script. Don't post your URL publicly. The Shazam and AudioTag caps above limit how much anyone could use it.
 - The free Workers plan allows 100,000 requests a day. A second screen polling every 6 s uses about 14,400, so you're well inside it.
 
@@ -169,6 +196,8 @@ Lyrics are copyrighted by their writers and publishers. This project doesn't inc
 echo 'DEV_FAKE_SHAZAM=1' > .dev.vars   # answers with canned tracks, never calls Shazam
 npx wrangler dev
 ```
+
+Add `SPOTIFY_CLIENT_ID=anything` too and the SPOTIFY source uses a pretend Spotify (two 40 s songs) and a pretend login.
 
 `.dev.vars` is git-ignored. Never set `DEV_FAKE_SHAZAM` on a deployed Worker. In Chromium, `--use-fake-device-for-media-stream --use-file-for-fake-audio-capture=side-a.wav` plays a test record into the fake mic.
 

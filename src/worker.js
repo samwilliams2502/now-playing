@@ -9,6 +9,10 @@
 //   GET  /api/notes       liner notes for an album (MusicBrainz + Wikipedia), cached per album
 //   GET  /api/lyrics      ?artist=&title=&album= -> LRCLIB lyrics (synced, plain or instrumental), cached
 //   GET  /api/config      which optional features are switched on
+//   GET  /api/spotify/login     start the Spotify login (PKCE) -> accounts.spotify.com
+//   GET  /api/spotify/callback  Spotify sends the browser back here with a one-time code
+//   GET  /api/spotify/now       what Spotify is playing, logged like a Shazam match
+//   POST /api/spotify/unlink    forget the Spotify login
 //
 // Every /api call must come from a page on this same site (Origin or Referer).
 // The play log and "now playing" live in one SQLite-backed Durable Object, which is
@@ -21,6 +25,7 @@ import { validate, askShazam, summarise } from "../lib/shazam.js";
 import { askAudioTag, checkWav } from "../lib/audiotag.js";
 import { buildNotes, albumKey } from "../lib/notes.js";
 import { checkQuery, findLyrics } from "../lib/lyrics.js";
+import * as spotify from "../lib/spotify.js";
 
 const MAX_SIG_BODY = 70 * 1024;
 const MAX_WAV_BODY = 440 * 1024;
@@ -193,6 +198,20 @@ async function fakeLrclib(url) {
   return new Response(JSON.stringify({ name: "TrackNotFound", statusCode: 404 }), { status: 404 });
 }
 
+// Local testing only: pretend Spotify. Each fake song lasts 40 s, so track changes are quick to see.
+async function fakeSpotify(url) {
+  const u = String(url);
+  if (u.includes("/api/token")) return new Response(JSON.stringify({ access_token: "fake", refresh_token: "fake-r", expires_in: 3600 }), { status: 200 });
+  const songs = [["Teardrop", "Massive Attack", "Mezzanine", "1998-04-20"], ["Dreams", "Fleetwood Mac", "Rumours", "1977-02-04"]];
+  const n = Math.floor(Date.now() / 40000);
+  const f = songs[n % songs.length];
+  return new Response(JSON.stringify({
+    is_playing: true, progress_ms: Date.now() % 40000, currently_playing_type: "track",
+    item: { type: "track", id: "fake" + (n % songs.length), name: f[0], duration_ms: 40000, artists: [{ name: f[1] }],
+      album: { name: f[2], release_date: f[3], images: [] }, external_urls: { spotify: "https://open.spotify.com/" } },
+  }), { status: 200 });
+}
+
 // Local testing only: `wrangler dev` with DEV_FAKE_SHAZAM=1 in .dev.vars. Never set in production.
 let fakeN = 0;
 const FAKE = [
@@ -214,6 +233,43 @@ async function fakeShazam() {
   return new Response(JSON.stringify(body), { status: 200 });
 }
 
+// ---------- Spotify login (Authorization Code + PKCE, no client secret) ----------
+async function spotifyLogin(request, env, db) {
+  const state = spotify.randomToken(24);
+  const verifier = spotify.randomToken(48);
+  await db.spotifyPending(state, verifier);
+  if (env.DEV_FAKE_SHAZAM === "1") {
+    // Local testing: skip Spotify's page and come straight back with a pretend code.
+    return new Response(null, { status: 302, headers: { Location: "/api/spotify/callback?code=fake&state=" + state } });
+  }
+  const to = spotify.authorizeUrl({
+    clientId: env.SPOTIFY_CLIENT_ID,
+    redirect: spotify.redirectUri(request.url),
+    state,
+    challenge: await spotify.challengeFor(verifier),
+  });
+  return new Response(null, { status: 302, headers: { Location: to, "Cache-Control": "no-store" } });
+}
+
+async function spotifyCallback(request, env, db) {
+  const url = new URL(request.url);
+  const back = (result) => new Response(null, { status: 302, headers: { Location: "/?spotify=" + result, "Cache-Control": "no-store" } });
+  if (!env.SPOTIFY_CLIENT_ID || !db) return back("off");
+  const state = url.searchParams.get("state") || "";
+  const code = url.searchParams.get("code") || "";
+  const verifier = state ? await db.spotifyTakePending(state) : null;
+  if (!verifier) return back("expired"); // unknown, used or stale state: not our login
+  if (!code) return back(url.searchParams.get("error") === "access_denied" ? "denied" : "error");
+  try {
+    const tok = await spotify.exchangeCode({ clientId: env.SPOTIFY_CLIENT_ID, code, redirect: spotify.redirectUri(request.url), verifier },
+      env.DEV_FAKE_SHAZAM === "1" ? fakeSpotify : fetch);
+    await db.spotifySaveToken(tok);
+  } catch (err) {
+    return back("error");
+  }
+  return back("linked");
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -223,8 +279,11 @@ export default {
     const m = request.method;
     // Health check, safe to open straight in a browser.
     if (path === "/api/config" && m === "GET") {
-      return json({ ok: true, audiotag: !!env.AUDIOTAG_API_KEY, store: !!db, colo: (request.cf && request.cf.colo) || null });
+      return json({ ok: true, audiotag: !!env.AUDIOTAG_API_KEY, spotify: !!(env.SPOTIFY_CLIENT_ID && db), store: !!db, colo: (request.cf && request.cf.colo) || null });
     }
+    // Spotify sends the browser back here from accounts.spotify.com, so this one can't
+    // have our own Origin/Referer. It's guarded by the one-time state value instead.
+    if (path === "/api/spotify/callback" && m === "GET") return await spotifyCallback(request, env, db);
     if (!sameOrigin(request)) return json({ error: "forbidden origin" }, 403);
 
     try {
@@ -245,6 +304,12 @@ export default {
         } catch {}
         if (!body || !STATES.includes(body.state)) return json({ error: "bad state" }, 400);
         return json(await db.setState(body.state));
+      }
+      if (path.startsWith("/api/spotify/")) {
+        if (!env.SPOTIFY_CLIENT_ID) return json({ error: "spotify not configured" }, 501);
+        if (path === "/api/spotify/login" && m === "GET") return await spotifyLogin(request, env, db);
+        if (path === "/api/spotify/now" && m === "GET") return json(await db.spotifyNow(env.SPOTIFY_CLIENT_ID));
+        if (path === "/api/spotify/unlink" && m === "POST") return json(await db.spotifyUnlink());
       }
       if (path === "/api/plays" && m === "GET") {
         const limit = Math.min(5000, Math.max(1, parseInt(url.searchParams.get("limit") || "3000", 10) || 3000));
@@ -341,11 +406,14 @@ export class NowPlayingStore extends DurableObject {
     now.closed = true;
   }
 
-  async recordMatch(match, context, src) {
+  // startAt: when the track really started, if the source knows (Spotify does).
+  async recordMatch(match, context, src, startAt) {
     const now = await this._now();
     const t = Date.now();
-    const sameAsCurrent =
-      now.track && now.track.key === match.key && now.state !== "idle" && t - now.since < SAME_TRACK_WINDOW_MS;
+    const resumed = now.paused && now.track && now.track.key === match.key && t - (now.updated || 0) < 6 * 3600000;
+    const sameAsCurrent = resumed ||
+      (now.track && now.track.key === match.key && now.state !== "idle" && t - now.since < SAME_TRACK_WINDOW_MS);
+    now.paused = false;
     if (sameAsCurrent) {
       // A quiet passage looked like a gap, or a periodic check: same record, carry on.
       now.state = "playing";
@@ -359,7 +427,7 @@ export class NowPlayingStore extends DurableObject {
     // A different track: close the previous one at the gap (or now), then log this one.
     this._close(now, now.endedAt || t);
     // A periodic check notices a track change late, so back-date its start a little.
-    const start = context === "check" ? t - 20000 : t - 14000;
+    const start = startAt || (context === "check" ? t - 20000 : t - 14000);
     const row = this.sql
       .exec(
         `INSERT INTO plays (t, key, title, artist, album, released, label, genre, art, src)
@@ -391,6 +459,114 @@ export class NowPlayingStore extends DurableObject {
   async getNow() {
     const now = await this._now();
     return { state: now.state, track: now.track, since: now.since, updated: now.updated || null, serverTime: Date.now() };
+  }
+
+  // ---------- Spotify ----------
+  async spotifyPending(state, verifier) {
+    // Only the latest login attempt counts; it's good for 10 minutes.
+    await this.ctx.storage.put("spotify:pending", { state, verifier, t: Date.now() });
+    return { ok: true };
+  }
+
+  async spotifyTakePending(state) {
+    const p = await this.ctx.storage.get("spotify:pending");
+    if (!p || p.state !== state || Date.now() - p.t > 600000) return null;
+    await this.ctx.storage.delete("spotify:pending");
+    return p.verifier;
+  }
+
+  async spotifySaveToken(tok) {
+    await this.ctx.storage.put("spotify:auth", tok);
+    this.spLast = null;
+    return { ok: true };
+  }
+
+  async spotifyUnlink() {
+    await this.ctx.storage.delete("spotify:auth");
+    this.spLast = null;
+    return { ok: true, linked: false };
+  }
+
+  _spFetch() {
+    return this.env.DEV_FAKE_SHAZAM === "1" ? fakeSpotify : fetch;
+  }
+
+  async _spotifyAccess(clientId) {
+    const auth = await this.ctx.storage.get("spotify:auth");
+    if (!auth || !auth.refresh) return null;
+    if (auth.access && Date.now() < auth.expiresAt) return auth.access;
+    // One refresh at a time, even if two screens ask at once.
+    if (!this.spRefreshing) {
+      this.spRefreshing = spotify.refreshToken({ clientId, refresh: auth.refresh }, this._spFetch())
+        .then(async (tok) => { await this.ctx.storage.put("spotify:auth", tok); return tok.access; })
+        .catch(async (err) => {
+          // invalid_grant: the login was revoked or hit Spotify's 6-month limit. Log in again.
+          if (err.code === "invalid_grant" || err.code === "invalid_client") await this.ctx.storage.delete("spotify:auth");
+          throw err;
+        })
+        .finally(() => { this.spRefreshing = null; });
+    }
+    return this.spRefreshing;
+  }
+
+  // What Spotify is playing. Answers within 2 s of each other share one Spotify call.
+  async spotifyNow(clientId) {
+    const t = Date.now();
+    if (this.spLast && t - this.spLast.t < 2000) return this.spLast.out;
+    const out = await this._spotifyNow(clientId);
+    this.spLast = { t, out };
+    return out;
+  }
+
+  async _spotifyNow(clientId) {
+    let access;
+    try {
+      access = await this._spotifyAccess(clientId);
+    } catch (err) {
+      const linked = !!(await this.ctx.storage.get("spotify:auth"));
+      return { linked, error: String(err.message || err) };
+    }
+    if (!access) return { linked: false };
+    let r = await spotify.currentlyPlaying(access, this._spFetch());
+    if (r.status === 401) {
+      // Token went stale early: refresh once and retry.
+      const auth = await this.ctx.storage.get("spotify:auth");
+      if (auth) { auth.expiresAt = 0; await this.ctx.storage.put("spotify:auth", auth); }
+      try { r = await spotify.currentlyPlaying(await this._spotifyAccess(clientId), this._spFetch()); } catch (err) { return { linked: true, error: String(err.message || err) }; }
+    }
+    if (r.status === 429) return { linked: true, error: "rate limited", retryAfter: r.retryAfter || 30 };
+    if (r.status === 403) return { linked: true, error: "spotify refused (403): the app owner needs Premium, and your account must be on the app's user list" };
+    if (r.status !== 200 && r.status !== 204) return { linked: true, error: "spotify HTTP " + r.status };
+
+    const t = Date.now();
+    const match = r.status === 200 ? spotify.toMatch(r.data) : null;
+    const playing = !!(match && r.data.is_playing);
+    if (!playing) {
+      await this._spotifyPause(t);
+      return { linked: true, playing: false, match, serverTime: t };
+    }
+    // progress_ms is the position right now (to within the call's latency): exact lyric sync.
+    match.syncAt = t;
+    const progress = r.data.progress_ms || 0;
+    const now = await this._now();
+    // The same song started again from the top (repeat): that's a new play.
+    const restarted = now.track && now.track.key === match.key && now.spProgress > 30000 && progress < 15000 && !now.paused;
+    if (restarted) { this._close(now, t - progress); now.track = null; await this.ctx.storage.put("now", now); }
+    const log = await this.recordMatch(match, "new", "spotify", t - progress);
+    const after = await this._now();
+    after.spProgress = progress;
+    await this.ctx.storage.put("now", after);
+    return { linked: true, playing: true, match, log, progressMs: progress, durationMs: Math.round((match.duration || 0) * 1000), serverTime: t };
+  }
+
+  async _spotifyPause(t) {
+    const now = await this._now();
+    if (now.state !== "playing" || !now.track || now.track.src !== "spotify") return;
+    this._close(now, t);
+    now.state = "idle";
+    now.paused = true;
+    now.updated = t;
+    await this.ctx.storage.put("now", now);
   }
 
   async getPlays(limit) {
