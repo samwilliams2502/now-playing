@@ -24,7 +24,7 @@ It's self-hosted: you deploy your own copy to Cloudflare's free plan in a couple
 - **The display.** Sleeve with cover art, spinning record with a printed label, a tonearm that drops and lifts, VU meter on the live mic level, status lamps, and a tuning-dial clock that marks every play today.
 - **Listening Log.** Plays, hours on the platter, plays per day, and top artists, albums and tracks for 7 days, 30 days or all time. Delete a wrong entry with one tap.
 - **Liner notes and lyrics.** Press **NOTES** or **LYRICS** on the panel for the back of the sleeve: credits, label, studio and personnel from MusicBrainz, the album's story from Wikipedia, and lyrics from LRCLIB, synced line by line where available. Looked up once and cached.
-- **Manual controls.** Tap the record, swipe the tonearm onto it, or press **SEEK** to identify now. Swipe the arm off to go to standby.
+- **Manual controls.** Tap the record, swipe the tonearm onto it, or press **SEEK** to identify now. Swipe the arm off to cut the mic completely (the iOS mic indicator goes off); swing it back on to reopen it.
 - **Second screen.** Any other device can mirror what's playing, down to an iPad 4 on iOS 10.
 - **Free to run.** One Cloudflare Worker and one SQLite Durable Object, both on the free plan and created automatically on deploy.
 - **Optional AudioTag fallback** for tracks Shazam can't find.
