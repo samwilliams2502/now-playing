@@ -519,15 +519,10 @@
       self.fitTitle();
       el.info.className = "np-info np-fade";
     }
-    // Same song, only the small print changed (e.g. "checking" during a re-check, or a
-    // fresh label/genre): update in place. Only a different song fades out and back in.
-    var ta = w.title + "|" + w.artist;
-    var same = ta === this.shownTA && !this.wordsTimer;
-    this.shownTA = ta;
-    if (instant || same) { clearTimeout(this.wordsTimer); this.wordsTimer = null; return apply(); }
+    if (instant) return apply();
     el.info.className = "np-info np-fade out";
     clearTimeout(this.wordsTimer);
-    this.wordsTimer = setTimeout(function () { self.wordsTimer = null; apply(); }, 650);
+    this.wordsTimer = setTimeout(apply, 650);
   };
 
   Display.prototype.setLabel = function (l) {
