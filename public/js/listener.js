@@ -179,7 +179,9 @@ import { Detector } from "./detector.js?v=2";
       const cool = Math.max(0, unknownAt + 45 - audioT);
       plan = { onset: audioT, attempt: 0, nextAt: audioT + Math.max(CFG.retryAt[0], cool), context: "new", atTried: false, errors: 0 };
       postState("identifying");
-      if (current && ev === "track") display.update({ state: "playing", searching: true });
+      // Keep the current card up while we check (a re-check, or a quiet bit that looked like a stop);
+      // it only changes if the answer is a different song.
+      if (current && (ev === "track" || display.s.state === "playing")) display.update({ state: "playing", searching: true });
       else display.update({ state: "listening", track: null, playId: null, searching: true });
     } else if (ev === "gap") {
       // keep spinning; a gap might just be a quiet bit

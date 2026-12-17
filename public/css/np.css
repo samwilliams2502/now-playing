@@ -133,8 +133,9 @@ body { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent;
   left: calc(50vw - 11vh); /* the right half of the screen */
   -webkit-transform: translateY(-50%); transform: translateY(-50%);
 }
-.np-fade { -webkit-transition: opacity .7s ease, -webkit-transform .7s ease; transition: opacity .7s ease, transform .7s ease; }
-.np-fade.out { opacity: 0; -webkit-transform: translateY(1.2vh); transform: translateY(1.2vh); }
+/* A song change is a gentle crossfade in place. No transform here: .np-info is centred with translateY(-50%), and overriding it made the whole block drop. */
+.np-fade { -webkit-transition: opacity .45s ease; transition: opacity .45s ease; }
+.np-fade.out { opacity: 0; }
 
 .np-kicker {
   font-family: "NP Panel", sans-serif; font-size: 1.45vh; letter-spacing: .38em; text-transform: uppercase;
