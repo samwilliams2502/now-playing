@@ -15,7 +15,10 @@ import { Detector } from "./detector.js?v=2";
     firstTryAfter: 13,                     // seconds after a track starts
     retryAt: [13, 38, 75],                 // Shazam attempts, seconds after the track started
     minGapBetweenCalls: 12,                // never call Shazam more often than this
-    recheckEvery: num("recheck", 300),     // re-check a long-running track (catches gapless changes)
+    recheckEvery: num("recheck", 240),     // re-check a long-running track when its length isn't known
+    endLead: 13,                           // gapless: first re-check this long after the predicted end (a full 12 s window of the next song)
+    endConfirm: 15,                        // ...then once more this much later, to confirm
+    endAfter: 90,                          // still the same after both: re-check this often (paused, or a long fade)
     audiotagSec: 20,
     ringSec: 26,
     nosleep: params.get("nosleep") !== "0",
@@ -102,6 +105,7 @@ import { Detector } from "./detector.js?v=2";
   let det = null;
   let audioT = 0; // seconds of audio processed
   let lastBlockAt = 0;
+  let micOff = false; // tonearm lifted by hand: audio ignored (the mic stream stays open)
 
   function lastSeconds(sec) {
     const n = Math.min(Math.round(sec * sr), ringFilled);
@@ -127,11 +131,12 @@ import { Detector } from "./detector.js?v=2";
     proc.onaudioprocess = onAudio;
     source.connect(proc);
     proc.connect(ctx.destination); // iOS only fires onaudioprocess when connected; output is silent
-    stream.getAudioTracks()[0].addEventListener("ended", () => { log("mic track ended"); showPower("The microphone was switched off. Tap to switch back on."); });
+    stream.getAudioTracks()[0].addEventListener("ended", () => { if (micOff) return; log("mic track ended"); showPower("The microphone was switched off. Tap to switch back on."); });
     log("mic open at " + sr + " Hz");
   }
 
   function onAudio(e) {
+    if (micOff) { lastBlockAt = Date.now(); return; }
     const input = e.inputBuffer.getChannelData(0);
     const n = input.length;
     // ring buffer
@@ -185,12 +190,33 @@ import { Detector } from "./detector.js?v=2";
     }
   }
 
+  // When to re-check the track on screen. Gapless playback (Spotify, mixes) has no silence
+  // to spot, so with a known song length we check just after the song should end, then
+  // again 15 s later to confirm, then every 90 s. Without a length: every few minutes.
+  let endPlan = null; // { key, endWall, n }: checks done since the current song's predicted end
+  function checkDue() {
+    const plain = { at: Math.max(lastIdAt, det.trackStart) + CFG.recheckEvery, why: "periodic check" };
+    const dur = current.duration || (NP.durations && NP.durations[current.key]);
+    if (!dur || current.offset == null || !current.syncAt) return plain;
+    const endWall = current.syncAt + (dur - current.offset) * 1000;
+    // Same song re-identified: keep counting, unless the end moved well later (wrong length).
+    if (!endPlan || endPlan.key !== current.key || endWall > endPlan.endWall + 20000) endPlan = { key: current.key, endWall, n: 0 };
+    endPlan.endWall = endWall;
+    const endAudio = audioT + (endWall - Date.now()) / 1000;
+    if (endPlan.n === 0) return { at: Math.min(plain.at, endAudio + CFG.endLead), why: "song should have ended: checking", end: endPlan };
+    if (endPlan.n === 1) return { at: lastIdAt + CFG.endConfirm, why: "confirming the song change", end: endPlan };
+    return { at: Math.min(plain.at, lastIdAt + CFG.endAfter), why: "still the same song: periodic check", end: endPlan };
+  }
+
   function tick() {
     if (busy || !engineReady) return;
-    if (!plan && current && display.s.state === "playing" && det.state === "playing" &&
-        audioT - Math.max(lastIdAt, det.trackStart) > CFG.recheckEvery) {
-      plan = { onset: audioT - CFG.windowSec, attempt: 0, nextAt: audioT, context: "check", atTried: true, errors: 0 };
-      log("periodic check");
+    if (!plan && current && display.s.state === "playing" && det.state === "playing") {
+      const due = checkDue();
+      if (audioT >= due.at) {
+        if (due.end) due.end.n++;
+        plan = { onset: audioT - CFG.windowSec, attempt: 0, nextAt: audioT, context: "check", atTried: true, errors: 0 };
+        log(due.why);
+      }
     }
     if (!plan || audioT < plan.nextAt) return;
     if (det.state !== "playing" && plan.context !== "manual") { plan.nextAt = audioT + 1; return; } // wait for music
@@ -316,8 +342,28 @@ import { Detector } from "./detector.js?v=2";
     }
   }
 
+  // ---------- pause / resume listening with the tonearm ----------
+  // The mic stream stays open (closing it can make iOS ask for permission again);
+  // with the arm up the audio is simply ignored: no detecting, no identifying.
+  function stopMic() {
+    micOff = true;
+    display.setLevel(null);
+    log("listening paused (tonearm lifted)");
+  }
+
+  function reopenMic() {
+    micOff = false;
+    if (ctx) ctx.resume();
+    det = new Detector(CFG.detector);
+    ringFilled = 0; // only fingerprint audio heard since the arm went back on
+    display.update({ micOff: false });
+    log("listening again");
+    display.onRecordTap();
+  }
+
   // ---------- tap the record to identify now ----------
   display.onRecordTap = () => {
+    if (micOff) { reopenMic(); return; }
     if (!det || busy) return;
     if (det.state !== "playing") {
       det.force();
@@ -332,12 +378,13 @@ import { Detector } from "./detector.js?v=2";
   display.onArmDrop = () => display.onRecordTap();
   display.showSeek();
   display.onArmLift = () => {
-    // Needle up by hand: stop searching and go to standby until music is heard again.
+    // Needle up by hand: stop searching, cut the mic, standby until the arm goes back on.
     plan = null;
     if (det) det._go("idle");
     postState("idle");
     NP.localLog.close(Date.now());
-    display.update({ state: "idle", searching: false, signal: false });
+    if (!micOff) stopMic();
+    display.update({ state: "idle", searching: false, signal: false, micOff: true });
   };
   display.onLog = () => NP.openLog();
 
@@ -378,8 +425,9 @@ import { Detector } from "./detector.js?v=2";
       }
       ctx.resume();
       const live = stream && stream.getAudioTracks()[0] && stream.getAudioTracks()[0].readyState === "live";
+      micOff = false;
       if (!live) await startMic();
-      display.update({ state: "idle", searching: false });
+      display.update({ state: "idle", searching: false, micOff: false });
       log("powered on");
     } catch (err) {
       log("mic failed: " + (err && (err.stack || err)));

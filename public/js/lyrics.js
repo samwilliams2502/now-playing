@@ -68,9 +68,9 @@
       '<div class="lx-view"><div class="lx-reel"></div><div class="lx-fade top"></div><div class="lx-fade bot"></div></div>' +
       '<div class="lx-art"><div class="lx-cover"><img alt=""></div><div class="lx-caption"></div><div class="lx-sub"></div></div>' +
       '<div class="lx-foot">' +
-      '<button type="button" class="lx-btn lx-earlier">&#9664; Earlier</button>' +
+      '<button type="button" class="lx-btn lx-earlier"><i class="lx-tri l"></i>Earlier</button>' +
       '<span class="lx-nudge"></span>' +
-      '<button type="button" class="lx-btn lx-later">Later &#9654;</button>' +
+      '<button type="button" class="lx-btn lx-later">Later<i class="lx-tri r"></i></button>' +
       "</div></div>";
     el.root = root.firstChild;
     el.kind = root.querySelector(".lx-kind");
@@ -227,11 +227,16 @@
     }
   }
 
+  // The listener uses the song length to re-check just after it should end (gapless playback).
+  function noteDuration(t, d) {
+    if (t && d && typeof d.duration === "number" && d.duration > 30) (NP.durations = NP.durations || {})[t.key] = d.duration;
+  }
+
   // ---------- track changes ----------
   function lookup(t) {
     var k = (t.artist + "\u0001" + t.title + "\u0001" + (t.album || "")).toLowerCase();
     var hit = cacheGet(k);
-    if (hit) { data = hit; render(); return; }
+    if (hit) { data = hit; noteDuration(t, hit); render(); return; }
     data = null;
     render();
     if (req) { try { req.abort(); } catch (e) {} }
@@ -241,7 +246,7 @@
       if (req !== mine) return;
       req = null;
       if (!track || track.key !== t.key) return;
-      if (d) { data = d; cachePut(k, d); } else data = { error: true };
+      if (d) { data = d; cachePut(k, d); noteDuration(t, d); } else data = { error: true };
       render();
     });
   }

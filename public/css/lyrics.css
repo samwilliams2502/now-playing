@@ -87,6 +87,10 @@
 }
 .lx-btn:active { background: rgba(90, 50, 27, .12); }
 .lx-later { float: right; }
+/* drawn arrowheads, like the printed ones on a cassette deck's keys */
+.lx-tri { display: inline-block; width: 0; height: 0; vertical-align: -.05vh; border-top: .45vh solid transparent; border-bottom: .45vh solid transparent; }
+.lx-tri.l { border-right: .7vh solid currentColor; margin-right: .9vh; }
+.lx-tri.r { border-left: .7vh solid currentColor; margin-left: .9vh; }
 .lx-nudge { font-family: "NP Panel", sans-serif; font-size: 1.05vh; letter-spacing: .2em; color: var(--rust); }
 
 @media (orientation: portrait) {
