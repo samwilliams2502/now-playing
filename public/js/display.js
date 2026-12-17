@@ -453,7 +453,11 @@
     var key = words.kicker + "|" + words.title + "|" + words.artist + "|" + words.meta;
     if (key !== this.textKey) {
       this.textKey = key;
-      this.setWords(words, first);
+      // Same song (a re-check, a "checking" kicker, a late album/label): update in place, no fade.
+      var head = words.title + "|" + words.artist;
+      var same = head === this.headKey;
+      this.headKey = head;
+      this.setWords(words, first || same);
     }
   };
 
@@ -473,7 +477,7 @@
       w.artist = s.micOff ? "Swing the tonearm back onto the record to listen." : t ? "Last on the turntable:" : "Waiting for a record.";
       if (t) w.meta = metaRows([["Track", t.title], ["Artist", t.artist], ["Album", t.album]]);
     } else if ((s.state === "listening" || s.state === "playing") && t) {
-      w.kicker = s.searching ? "Now playing · checking" : "Now playing";
+      w.kicker = "Now playing"; // a re-check only lights the SEARCH lamp
       w.title = t.title;
       w.artist = t.artist;
       var sub = [];
@@ -509,7 +513,10 @@
 
   Display.prototype.setWords = function (w, instant) {
     var self = this, el = this.el;
+    this.nextWords = w;
     function apply() {
+      w = self.nextWords;
+      self.wordsTimer = null;
       el.kicker.textContent = w.kicker;
       el.title.textContent = w.title;
       el.artist.textContent = w.artist;
@@ -519,10 +526,11 @@
       self.fitTitle();
       el.info.className = "np-info np-fade";
     }
+    // Mid-fade, the pending swap picks up these words instead.
+    if (this.wordsTimer) return;
     if (instant) return apply();
     el.info.className = "np-info np-fade out";
-    clearTimeout(this.wordsTimer);
-    this.wordsTimer = setTimeout(apply, 650);
+    this.wordsTimer = setTimeout(apply, 450);
   };
 
   Display.prototype.setLabel = function (l) {
