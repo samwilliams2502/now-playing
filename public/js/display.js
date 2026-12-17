@@ -249,8 +249,6 @@
       '<div class="np-dial"><div class="np-dial-glow"></div>' + dialSVG() +
       '<div class="np-dial-text"></div><div class="np-glass"></div></div>' +
       '<div class="np-bank">' +
-      '<div class="np-group np-group-tune" style="display:none"><div class="np-engr np-group-l">Tuning</div><div class="np-keys">' +
-      '<button class="np-key np-seek" type="button"><i></i><span>Seek</span></button></div></div>' +
       '<div class="np-group np-group-show"><div class="np-engr np-group-l">Display</div><div class="np-keys">' +
       '<button class="np-key np-logkey" type="button"><i class="none"></i><span>Log</span></button></div></div>' +
       "</div>" +
@@ -280,7 +278,6 @@
       dots: $(root, ".np-dial-dots"),
       dialText: $(root, ".np-dial-text"),
       key: $(root, ".np-logkey"),
-      seek: $(root, ".np-seek"),
       label: $(root, ".np-label")
     };
     this.s = { state: "off", track: null, since: null, playId: null, signal: false, searching: false };
@@ -299,7 +296,6 @@
     window.addEventListener("resize", function () { self.drawStripes(); self.fitTitle(); });
     window.addEventListener("orientationchange", function () { setTimeout(function () { self.drawStripes(); self.fitTitle(); }, 300); });
     this.el.key.addEventListener("click", function (e) { e.stopPropagation(); if (self.onLog) self.onLog(); });
-    this.el.seek.addEventListener("click", function (e) { e.stopPropagation(); if (self.onRecordTap) self.onRecordTap(); });
     $(root, ".np-deck").addEventListener("click", function (e) {
       e.stopPropagation();
       if (self.dragged) { self.dragged = false; return; }
@@ -369,8 +365,6 @@
     document.addEventListener("mouseup", up, false);
   };
 
-  // The SEEK key only makes sense where there's a mic (the listener).
-  Display.prototype.showSeek = function () { this.root.querySelector(".np-group-tune").style.display = ""; };
 
   Display.prototype.drawStripes = function () {
     this.el.stripes.innerHTML = stripesSVG(window.innerWidth, window.innerHeight);
@@ -410,7 +404,6 @@
     el.lSignal.className = "np-lamp l-signal" + (s.signal ? " on" : "");
     el.lSearch.className = "np-lamp blink l-search" + (s.searching ? " on" : "");
     el.lLock.className = "np-lamp red l-lock" + (s.state === "playing" && t ? " on" : "");
-    el.seek.className = "np-key np-seek" + (s.searching ? " lit blink" : "");
 
     // sleeve
     var showArt = t && t.coverArt && (s.state === "playing" || s.state === "idle" || s.state === "listening" || s.state === "off");
@@ -561,10 +554,10 @@
     var secs = 0;
     for (var i = 0; i < today.length; i++) secs += today[i].sec || 0;
     var mm = Math.round(secs / 60);
-    var listened = mm >= 60 ? Math.floor(mm / 60) + " H " + pad2(mm % 60) + " M" : mm + " MIN";
+    var listened = mm >= 60 ? Math.floor(mm / 60) + "H " + pad2(mm % 60) + "M" : mm + " MIN";
     this.el.dialText.innerHTML =
-      "<b>" + pad2(d.getHours()) + ":" + pad2(d.getMinutes()) + "</b>&nbsp;&nbsp;·&nbsp;&nbsp;" +
-      "Today <b>" + today.length + "</b> " + (today.length === 1 ? "play" : "plays") + "&nbsp;&nbsp;·&nbsp;&nbsp;<b>" + listened + "</b> played";
+      "<b>" + pad2(d.getHours()) + ":" + pad2(d.getMinutes()) + "</b>&nbsp;·&nbsp;" +
+      "Today <b>" + today.length + "</b> " + (today.length === 1 ? "play" : "plays") + "&nbsp;·&nbsp;<b>" + listened + "</b><i> played</i>";
   };
 
   Display.prototype.todayPlays = function () {
