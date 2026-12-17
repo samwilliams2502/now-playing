@@ -1,4 +1,4 @@
-/* Lyrics pane (js/lyrics.js) inside the SLEEVE card. Same rules as np.css: iOS 10 safe,
+/* Lyrics pane (js/lyrics.js) inside the pop-up card. Same rules as np.css: iOS 10 safe,
    so no grid, flex gap, clamp() or mask-image. */
 
 .lx { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }

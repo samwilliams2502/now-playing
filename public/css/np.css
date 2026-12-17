@@ -192,16 +192,6 @@ body { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent;
 }
 .np-vu svg { width: 100%; height: 100%; display: block; }
 
-.np-lamps { -webkit-flex: none; flex: none; margin-left: 3.2vh; display: -webkit-box; display: -webkit-flex; display: flex; }
-.np-lamp { text-align: center; margin-right: 2.2vh; }
-.np-lamp i {
-  display: block; margin: 0 auto .9vh; width: 1.7vh; height: 1.7vh; border-radius: 50%;
-  background: #4a2a18; box-shadow: inset 0 .2vh .4vh rgba(0,0,0,.6), 0 .1vh 0 rgba(255,255,255,.6);
-}
-.np-lamp.on i { background: radial-gradient(circle at 40% 35%, #fff1c4 0%, #ffbf3a 35%, #d06a10 100%); box-shadow: 0 0 1.2vh .3vh rgba(255, 170, 40, .75), 0 .1vh 0 rgba(255,255,255,.6); }
-.np-lamp.red.on i { background: radial-gradient(circle at 40% 35%, #ffd9c4 0%, #ff5a2a 40%, #a8200c 100%); box-shadow: 0 0 1.2vh .3vh rgba(255, 70, 30, .7), 0 .1vh 0 rgba(255,255,255,.6); }
-.np-lamp.blink.on i { -webkit-animation: np-blink 1.1s steps(2, start) infinite; animation: np-blink 1.1s steps(2, start) infinite; }
-
 .np-dial {
   -webkit-flex: 1; flex: 1; height: 10.4vh; position: relative; margin: 0 2.6vh 0 1.2vh; border-radius: .5vh; overflow: hidden;
   background: linear-gradient(180deg, #160d07 0%, #2a170b 45%, #1a0f08 100%);
@@ -217,16 +207,51 @@ body { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent;
 .np-dial-text b { font-weight: normal; color: #fff0c8; }
 .np-glass { position: absolute; left: 0; right: 0; top: 0; height: 45%; background: linear-gradient(180deg, rgba(255,255,255,.12), rgba(255,255,255,0)); pointer-events: none; }
 
-.np-key {
-  -webkit-flex: none; flex: none; width: 9vh; height: 7.6vh; margin-right: 1.6vh;
-  border-radius: .5vh .5vh .8vh .8vh; border: 0; padding: 0; cursor: pointer;
-  background: linear-gradient(180deg, #f3f0e8 0%, #d6d2c8 70%, #b2aea3 100%);
-  box-shadow: 0 .5vh 0 #7d796f, 0 .7vh 1vh rgba(0,0,0,.35), inset 0 .15vh 0 #fff;
-  font-family: "NP Panel", sans-serif; font-size: 1.15vh; letter-spacing: .3em; color: #3b3833; text-indent: .3em;
-  -webkit-appearance: none;
+/* Lamp legends in the dial glass, like the STEREO lamp on a receiver */
+.np-lamps { position: absolute; right: 1.6vh; top: .9vh; white-space: nowrap; }
+.np-lamp {
+  display: inline-block; margin-left: 1.8vh;
+  font-family: "NP Panel", sans-serif; font-size: 1vh; letter-spacing: .24em; text-transform: uppercase;
+  color: rgba(255, 196, 106, .28);
 }
-.np-seek { width: 7vh; color: #6d6a62; background: linear-gradient(180deg, #e2ded5 0%, #c8c4ba 70%, #a6a297 100%); }
-.np-key:active { -webkit-transform: translateY(.4vh); transform: translateY(.4vh); box-shadow: 0 .1vh 0 #7d796f, 0 .2vh .4vh rgba(0,0,0,.35), inset 0 .15vh 0 #fff; }
+.np-lamp i { display: inline-block; width: .9vh; height: .9vh; border-radius: 50%; margin-right: .7vh; vertical-align: .02vh; background: rgba(255, 170, 60, .2); }
+.np-lamp.on { color: #ffc46a; text-shadow: 0 0 .6vh rgba(255, 150, 40, .9); }
+.np-lamp.on i { background: #ffbf3a; box-shadow: 0 0 .8vh .2vh rgba(255, 170, 40, .8); }
+.np-lamp.red.on { color: #ff8a5c; text-shadow: 0 0 .6vh rgba(255, 70, 30, .9); }
+.np-lamp.red.on i { background: #ff5a2a; box-shadow: 0 0 .8vh .2vh rgba(255, 70, 30, .8); }
+.np-lamp.blink.on i { -webkit-animation: np-blink 1.1s steps(2, start) infinite; animation: np-blink 1.1s steps(2, start) infinite; }
+
+/* Key bank: labelled groups of latching piano keys */
+.np-bank { -webkit-flex: none; flex: none; display: -webkit-box; display: -webkit-flex; display: flex; -webkit-align-items: flex-end; align-items: flex-end; height: 11.2vh; }
+.np-group { margin-left: 2.4vh; }
+.np-group-l {
+  font-size: .95vh; text-align: center; margin-bottom: .9vh; padding-bottom: .5vh;
+  border-bottom: .15vh solid #6e6a62; position: relative;
+}
+.np-keys { display: -webkit-box; display: -webkit-flex; display: flex; padding: .5vh .5vh .9vh; border-radius: .6vh;
+  background: #2a2724; box-shadow: inset 0 .4vh .8vh rgba(0,0,0,.6), 0 .1vh 0 rgba(255,255,255,.6); }
+.np-key {
+  -webkit-flex: none; flex: none; position: relative; width: 9.6vh; height: 7vh; margin: 0 .25vh;
+  border-radius: .35vh .35vh .6vh .6vh; border: 0; padding: 0; cursor: pointer;
+  background: linear-gradient(180deg, #f3f0e8 0%, #dedad0 62%, #b9b5aa 100%);
+  box-shadow: 0 .55vh 0 #827e74, 0 .8vh .9vh rgba(0,0,0,.45), inset 0 .15vh 0 #fff;
+  font-family: "NP Panel", sans-serif; font-size: 1.2vh; letter-spacing: .26em; text-transform: uppercase; color: #3b3833;
+  -webkit-appearance: none; -webkit-transition: -webkit-transform .08s, box-shadow .08s; transition: transform .08s, box-shadow .08s;
+}
+.np-key span { position: absolute; left: 0; right: 0; bottom: 1.5vh; text-indent: .26em; }
+.np-key i {
+  position: absolute; left: 50%; top: 1.3vh; width: 1.1vh; height: 1.1vh; margin-left: -.55vh; border-radius: 50%;
+  background: #8a857a; box-shadow: inset 0 .1vh .2vh rgba(0,0,0,.5), 0 .1vh 0 rgba(255,255,255,.7);
+}
+.np-key i.none { display: none; }
+.np-key:active, .np-key.lit {
+  -webkit-transform: translateY(.45vh); transform: translateY(.45vh);
+  box-shadow: 0 .1vh 0 #827e74, 0 .2vh .4vh rgba(0,0,0,.4), inset 0 .15vh 0 #fff;
+}
+.np-key.lit { background: linear-gradient(180deg, #e9e5dc 0%, #d2cec4 62%, #aeaa9f 100%); color: #2a180d; }
+.np-key.lit i { background: radial-gradient(circle at 40% 35%, #fff1c4 0%, #ffbf3a 35%, #d06a10 100%); box-shadow: 0 0 1vh .25vh rgba(255, 170, 40, .8); }
+.np-key.blink i { -webkit-animation: np-blink 1.1s steps(2, start) infinite; animation: np-blink 1.1s steps(2, start) infinite; }
+.np-seek { width: 8.4vh; }
 .np-badge { position: absolute; right: 2.2vh; top: .9vh; }
 
 /* ---------- overlays ---------- */
@@ -273,22 +298,26 @@ body { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent;
 /* ---------- portrait ---------- */
 @media (orientation: portrait) {
   .np { --s: 52vw; }
-  .np-stage { left: 12vh; right: 4vh; top: 9vh; bottom: 13vh; }
+  .np-stage { left: 12vh; right: 4vh; top: 9vh; bottom: 15vh; }
   .np-deck { top: 2vh; margin-top: 0; left: 50%; margin-left: calc(var(--s) * -0.76); }
   .np-info { left: 2vw; right: 2vw; top: calc(var(--s) + 6vh); -webkit-transform: none; transform: none; }
   .np-spine { display: none; }
   .np-face { padding: 0 1.6vw; }
-  .np-engr { font-size: 1.25vw; letter-spacing: .2em; }
-  .np-lamps { margin-left: 2.4vw; }
-  .np-lamp { margin-right: 1.8vw; }
   .np-dial-text { font-size: 1.35vw; left: 1.6vw; right: 1.6vw; }
   .np-title { font-size: 6.2vh; }
   .np-artist { font-size: 3.3vh; }
-  .np-panel { height: 12vh; }
-  .np-vu { width: 15vw; height: 9vw; }
-  .np-dial { height: 9vw; min-width: 0; margin: 0 1.6vw 0 0; }
-  .np-key { height: 7vw; width: 9vw; margin-right: 0; }
-  .np-seek { width: 8.5vw; margin-right: 1.2vw; letter-spacing: .15em; text-indent: .15em; }
+  .np-dial { height: 10vh; min-width: 0; margin: 0 0 0 1.6vw; }
+  .np-panel { height: 14vh; }
+  .np-vu { width: 13vw; height: 7.8vw; }
+  .np-bank { height: 11vh; }
+  .np-group { margin-left: 1.4vw; }
+  .np-group-l { font-size: 1.1vw; }
+  .np-key { width: 9.4vw; height: 6.6vh; font-size: 1.2vw; letter-spacing: .16em; margin: 0 .2vw; }
+  .np-key span { text-indent: .16em; bottom: 1.2vh; }
+  .np-key i { top: 1.1vh; }
+  .np-seek { width: 8.6vw; }
+  .np-lamp { font-size: 1.05vw; margin-left: 1.4vw; letter-spacing: .14em; }
+  .np-lamps { right: 1.2vw; }
   .np-wood { width: 3vw; }
   .np-meta { font-size: 1.75vh; line-height: 1.4; }
   .np-artist { margin-bottom: 2vh; }
@@ -338,13 +367,6 @@ body { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent;
 .np-pop-body { position: absolute; left: 0; right: 0; top: 6.6vh; bottom: 0; overflow: hidden; }
 .np-pane { position: absolute; left: 0; right: 0; top: 0; bottom: 0; overflow: hidden; display: none; }
 .np-pane.on { display: block; }
-.np-sleevekey { position: relative; }
-.np-sleevekey i {
-  position: absolute; left: 50%; top: 1vh; width: .9vh; height: .9vh; margin-left: -.45vh; border-radius: 50%;
-  background: #8a857a; box-shadow: inset 0 .1vh .2vh rgba(0,0,0,.5);
-}
-.np-sleevekey.lit i { background: radial-gradient(circle at 40% 35%, #fff1c4 0%, #ffbf3a 35%, #d06a10 100%); box-shadow: 0 0 .9vh .2vh rgba(255, 170, 40, .75); }
 @media (orientation: portrait) {
   .np-pop { left: 0; right: 0; top: calc(var(--s) + 4vh); bottom: -1vh; }
-  .np-sleevekey { width: 8.5vw; margin-right: 1.2vw; letter-spacing: .12em; text-indent: .12em; }
 }

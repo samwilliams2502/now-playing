@@ -1,4 +1,4 @@
-/* Lyrics pane for the SLEEVE card (js/panes.js). Plain ES5: the iPad 4 runs iOS 10.
+/* Lyrics pane for the pop-up card (js/panes.js). Plain ES5: the iPad 4 runs iOS 10.
    Asks the Worker (/api/lyrics, which asks LRCLIB) once per track, keeps the last 40 on
    the device, and shows one of:
      synced        the current line lit, scrolling with the record, from where it was identified
