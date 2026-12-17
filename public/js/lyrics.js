@@ -247,7 +247,6 @@
   }
 
   function onTrack(v) {
-    window.__dbgTrack = v.track && { o: v.track.offset, s: v.track.syncAt, n: Date.now(), since: v.since };
     view = v;
     var t = v.track;
     var k = t ? t.key + "|" + v.playId : "";
