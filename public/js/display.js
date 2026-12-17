@@ -241,14 +241,13 @@
       '<div class="np-wood"></div>' +
       '<div class="np-face">' +
       '<div class="np-vu">' + vuSVG() + "</div>" +
-      '<div class="np-dialcol">' +
+      '<div class="np-lamps">' +
+      '<div class="np-lamp l-signal"><i></i><span class="np-engr">Signal</span></div>' +
+      '<div class="np-lamp blink l-search"><i></i><span class="np-engr">Search</span></div>' +
+      '<div class="np-lamp red l-lock"><i></i><span class="np-engr">Locked</span></div>' +
+      "</div>" +
       '<div class="np-dial"><div class="np-dial-glow"></div>' + dialSVG() +
       '<div class="np-dial-text"></div><div class="np-glass"></div></div>' +
-      '<div class="np-lamps">' +
-      '<span class="np-lamp l-signal"><i></i><b class="np-engr">Signal</b></span>' +
-      '<span class="np-lamp blink l-search"><i></i><b class="np-engr">Search</b></span>' +
-      '<span class="np-lamp red l-lock"><i></i><b class="np-engr">Locked</b></span>' +
-      "</div></div>" +
       '<div class="np-bank">' +
       '<div class="np-group np-group-tune" style="display:none"><div class="np-engr np-group-l">Tuning</div><div class="np-keys">' +
       '<button class="np-key np-seek" type="button"><i></i><span>Seek</span></button></div></div>' +
