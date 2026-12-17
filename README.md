@@ -23,6 +23,7 @@ It's self-hosted: you deploy your own copy to Cloudflare's free plan in a couple
 - **On-device fingerprinting.** The iPad turns 12 s of audio into a Shazam fingerprint in WebAssembly. Only the fingerprint leaves the device, never the audio (unless you switch on the AudioTag fallback).
 - **The display.** Sleeve with cover art, spinning record with a printed label, a tonearm that drops and lifts, VU meter on the live mic level, status lamps, and a tuning-dial clock that marks every play today.
 - **Listening Log.** Plays, hours on the platter, plays per day, and top artists, albums and tracks for 7 days, 30 days or all time. Delete a wrong entry with one tap.
+- **Liner notes.** Press **SLEEVE** for the back of the sleeve: credits, label, studio and personnel from MusicBrainz, and the album's story from Wikipedia. Fetched once per album and cached.
 - **Manual controls.** Tap the record, swipe the tonearm onto it, or press **SEEK** to identify now. Swipe the arm off to go to standby.
 - **Second screen.** Any other device can mirror what's playing, down to an iPad 4 on iOS 10.
 - **Free to run.** One Cloudflare Worker and one SQLite Durable Object, both on the free plan and created automatically on deploy.
@@ -122,9 +123,15 @@ Used only after Shazam has missed three times on a track. Unlike Shazam it needs
 
 Secrets survive redeploys. Delete the secret to switch it off.
 
+## Liner notes
+
+Works out of the box, no key needed. The Worker looks the album up on MusicBrainz and English Wikipedia the first time it's played, caches the result for 180 days (7 days if nothing was found), and caps lookups at 40 an hour and 300 a day. Wikipedia text is shown with its source and licence (CC BY-SA 4.0).
+
+Both services ask clients to identify themselves. The Worker sends a generic `User-Agent`. To add a contact, set a Worker variable `NOTES_CONTACT` to a URL or address (e.g. your fork's GitHub URL). Use something you're happy to share with those services.
+
 ## Privacy and limits
 
-- Your play log lives in your own Cloudflare account. Nothing is sent anywhere except fingerprints to Shazam and, if you switch it on, clips to AudioTag.
+- Your play log lives in your own Cloudflare account. Nothing is sent anywhere except fingerprints to Shazam, artist and album names to MusicBrainz and Wikipedia for liner notes, and, if you switch it on, clips to AudioTag.
 - **There's no login.** The API refuses calls from other websites, but that's a browser check, not a password: anyone who knows your URL can open your Listening Log and could send requests to your Worker with a script. Don't post your URL publicly. The Shazam and AudioTag caps above limit how much anyone could use it.
 - The free Workers plan allows 100,000 requests a day. A second screen polling every 6 s uses about 14,400, so you're well inside it.
 

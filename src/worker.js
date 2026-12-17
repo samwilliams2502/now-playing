@@ -6,6 +6,7 @@
 //   GET  /api/now         what's playing (the iPad 4 second screen polls this)
 //   GET  /api/plays       the play log, for the stats page
 //   POST /api/plays/delete  remove a wrong entry from the log
+//   GET  /api/notes       liner notes for an album (MusicBrainz + Wikipedia), cached per album
 //   GET  /api/config      which optional features are switched on
 //
 // Every /api call must come from a page on this same site (Origin or Referer).
@@ -17,6 +18,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { validate, askShazam, summarise } from "../lib/shazam.js";
 import { askAudioTag, checkWav } from "../lib/audiotag.js";
+import { buildNotes, albumKey } from "../lib/notes.js";
 
 const MAX_SIG_BODY = 70 * 1024;
 const MAX_WAV_BODY = 440 * 1024;
@@ -25,7 +27,34 @@ const STATES = ["idle", "identifying", "unknown"];
 const LIMITS = {
   shazam: { perHour: 90 },
   audiotag: { perHour: 15, perDay: 60 },
+  notes: { perHour: 40, perDay: 300 },
 };
+
+// Liner notes: found -> keep for 180 days; nothing found -> try again after 7 days;
+// a lookup that errored part-way -> try again after an hour.
+const NOTES_TTL = { found: 180 * 86400000, none: 7 * 86400000, partial: 3600000 };
+
+async function handleNotes(url, env, db) {
+  const q = (k) => (url.searchParams.get(k) || "").trim().slice(0, 200);
+  const artist = q("artist"), album = q("album");
+  if (!artist || !album) return json({ error: "artist and album required" }, 400);
+  const key = albumKey(artist, album);
+  const cached = await db.getNotes(key);
+  if (cached) {
+    const ttl = cached.data.partial ? NOTES_TTL.partial : cached.data.found ? NOTES_TTL.found : NOTES_TTL.none;
+    if (Date.now() - cached.t < ttl) return json({ key, cached: true, notes: cached.data });
+  }
+  const gate = await db.allow("notes");
+  if (!gate.ok) {
+    if (cached) return json({ key, cached: true, stale: true, notes: cached.data });
+    return json({ error: "rate limited", retryAfter: gate.retryAfter }, 429);
+  }
+  const notes = await buildNotes({ artist, album }, env);
+  // Don't let a failed refresh replace good notes.
+  if (notes.partial && cached && cached.data.found && !notes.found) return json({ key, cached: true, stale: true, notes: cached.data });
+  await db.putNotes(key, notes);
+  return json({ key, cached: false, notes });
+}
 
 function json(obj, status = 200, extra = {}) {
   return new Response(JSON.stringify(obj), {
@@ -158,6 +187,7 @@ export default {
       if (path === "/api/audiotag" && m === "POST") return await handleAudioTag(request, env);
       if (!db) return json({ error: "store not configured" }, 501);
       if (path === "/api/now" && m === "GET") return json(await db.getNow());
+      if (path === "/api/notes" && m === "GET") return await handleNotes(url, env, db);
       if (path === "/api/state" && m === "POST") {
         const buf = await readLimited(request, 1024);
         let body = null;
@@ -203,6 +233,23 @@ export class NowPlayingStore extends DurableObject {
       released TEXT, label TEXT, genre TEXT, art TEXT, src TEXT, sec INTEGER
     )`);
     this.sql.exec("CREATE INDEX IF NOT EXISTS plays_t ON plays(t)");
+    // Liner notes cache, one row per album (see lib/notes.js). No migration needed.
+    this.sql.exec("CREATE TABLE IF NOT EXISTS notes (k TEXT PRIMARY KEY, t INTEGER NOT NULL, data TEXT NOT NULL)");
+  }
+
+  async getNotes(k) {
+    const rows = this.sql.exec("SELECT t, data FROM notes WHERE k = ?", k).toArray();
+    if (!rows.length) return null;
+    try {
+      return { t: rows[0].t, data: JSON.parse(rows[0].data) };
+    } catch {
+      return null;
+    }
+  }
+
+  async putNotes(k, data) {
+    this.sql.exec("INSERT OR REPLACE INTO notes (k, t, data) VALUES (?, ?, ?)", k, Date.now(), JSON.stringify(data));
+    return { ok: true };
   }
 
   async allow(kind) {
