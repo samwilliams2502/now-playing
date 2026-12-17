@@ -20,7 +20,7 @@
   var NP = (window.NP = window.NP || {});
   var KEY = "np.panes.v1";
   var panes = [];          // { name, def, el, tab, mounted }
-  var root = null, card = null, tabsEl = null, bodyEl = null, keyEl = null;
+  var root = null, card = null, tabsEl = null, bodyEl = null, keysEl = null, logKey = null;
   var isOpen = false, active = null, lastView = null, viewKey = "";
 
   function load() {
@@ -56,14 +56,9 @@
     card.addEventListener("touchstart", stop, false);
     card.querySelector(".np-pop-close").addEventListener("click", function (e) { e.stopPropagation(); close(); }, false);
 
-    // The SLEEVE key sits on the panel just before LOG.
-    var face = root.querySelector(".np-face"), log = root.querySelector(".np-logkey");
-    keyEl = document.createElement("button");
-    keyEl.type = "button";
-    keyEl.className = "np-key np-sleevekey";
-    keyEl.innerHTML = "SLEEVE<i></i>";
-    keyEl.addEventListener("click", function (e) { e.stopPropagation(); toggle(); }, false);
-    face.insertBefore(keyEl, log);
+    // Each pane gets its own latching key in the panel's DISPLAY group, before LOG.
+    logKey = root.querySelector(".np-logkey");
+    keysEl = logKey ? logKey.parentNode : null;
 
     for (var i = 0; i < panes.length; i++) place(panes[i]);
     var st = load();
@@ -93,6 +88,33 @@
     p.mounted = true;
     if (lastView) call(p, "track", lastView);
     tabsEl.className = "np-pop-tabs n" + tabsEl.children.length;
+    placeKey(p);
+  }
+
+  function placeKey(p) {
+    if (!keysEl || p.key) return;
+    p.key = document.createElement("button");
+    p.key.type = "button";
+    p.key.className = "np-key np-panekey";
+    p.key.innerHTML = "<i></i><span>" + NP.esc(p.def.label || p.name) + "</span>";
+    p.key.addEventListener("click", function (e) {
+      e.stopPropagation();
+      if (isOpen && active === p.name) close(); else open(p.name);
+    }, false);
+    var before = logKey;
+    for (var i = 0; i < panes.length; i++) {
+      var q = panes[i];
+      if (q !== p && q.key && (q.def.order || 0) > (p.def.order || 0) &&
+          (before === logKey || (q.def.order || 0) < (find(before.getAttribute("data-pane")).def.order || 0))) before = q.key;
+    }
+    p.key.setAttribute("data-pane", p.name);
+    keysEl.insertBefore(p.key, before);
+  }
+
+  function lightKeys() {
+    for (var i = 0; i < panes.length; i++) {
+      if (panes[i].key) panes[i].key.className = "np-key np-panekey" + (isOpen && panes[i].name === active ? " lit" : "");
+    }
   }
 
   function first() {
@@ -116,7 +138,7 @@
     var wasOpen = isOpen;
     isOpen = true;
     card.className = "np-pop open";
-    keyEl.className = "np-key np-sleevekey lit";
+    lightKeys();
     root.className = root.className.replace(/ pop-open/g, "") + " pop-open";
     if (!wasOpen || prev !== p) call(p, "show");
     save();
@@ -126,7 +148,7 @@
     if (!card || !isOpen) return;
     isOpen = false;
     card.className = "np-pop";
-    keyEl.className = "np-key np-sleevekey";
+    lightKeys();
     root.className = root.className.replace(/ pop-open/g, "");
     call(find(active), "hide");
     save();
@@ -146,7 +168,7 @@
   NP.Panes = {
     register: function (name, def) {
       if (find(name)) return;
-      var p = { name: name, def: def || {}, el: null, tab: null, mounted: false };
+      var p = { name: name, def: def || {}, el: null, tab: null, key: null, mounted: false };
       panes.push(p);
       place(p);
       if (card && isOpen === false && load().open && load().tab === name) open(name);

@@ -23,7 +23,7 @@ It's self-hosted: you deploy your own copy to Cloudflare's free plan in a couple
 - **On-device fingerprinting.** The iPad turns 12 s of audio into a Shazam fingerprint in WebAssembly. Only the fingerprint leaves the device, never the audio (unless you switch on the AudioTag fallback).
 - **The display.** Sleeve with cover art, spinning record with a printed label, a tonearm that drops and lifts, VU meter on the live mic level, status lamps, and a tuning-dial clock that marks every play today.
 - **Listening Log.** Plays, hours on the platter, plays per day, and top artists, albums and tracks for 7 days, 30 days or all time. Delete a wrong entry with one tap.
-- **Liner notes and lyrics.** Press **SLEEVE** for the back of the sleeve: credits, label, studio and personnel from MusicBrainz, the album's story from Wikipedia, and lyrics from LRCLIB, synced line by line where available. Looked up once and cached.
+- **Liner notes and lyrics.** Press **NOTES** or **LYRICS** on the panel for the back of the sleeve: credits, label, studio and personnel from MusicBrainz, the album's story from Wikipedia, and lyrics from LRCLIB, synced line by line where available. Looked up once and cached.
 - **Manual controls.** Tap the record, swipe the tonearm onto it, or press **SEEK** to identify now. Swipe the arm off to go to standby.
 - **Second screen.** Any other device can mirror what's playing, down to an iPad 4 on iOS 10.
 - **Free to run.** One Cloudflare Worker and one SQLite Durable Object, both on the free plan and created automatically on deploy.
