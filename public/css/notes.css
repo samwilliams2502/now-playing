@@ -2,7 +2,8 @@
    Same rules as np.css: nothing newer than iOS 10 Safari. */
 .np-pane-notes .ln-scroll {
   position: absolute; left: 0; right: 0; top: 0; bottom: 0;
-  overflow-y: auto; -webkit-overflow-scrolling: touch;
+  overflow-x: hidden; overflow-y: scroll; -webkit-overflow-scrolling: touch;
+  touch-action: pan-y; overscroll-behavior: contain;
 }
 .ln-sheet { padding: 2.6vh 3.2vh 3.4vh; color: var(--ink); }
 .ln-cat {

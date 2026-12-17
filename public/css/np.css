@@ -283,9 +283,14 @@ body { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent;
 .np-sheet.open { opacity: 1; pointer-events: auto; }
 .np-sheet iframe { position: absolute; left: 4vw; top: 4vh; width: 92vw; height: 92vh; border: 0; background: var(--paper); box-shadow: 0 2vh 6vh rgba(0,0,0,.5); }
 .np-sheet-close {
-  position: absolute; right: 2.4vw; top: 1.6vh; z-index: 2; width: 6vh; height: 6vh; border-radius: 50%; border: 0;
-  background: var(--ink); color: var(--paper-lt); font-family: "NP Panel", sans-serif; font-size: 1.2vh; letter-spacing: .1em;
+  position: absolute; right: 2.4vw; top: 1.6vh; z-index: 2; width: 6vh; height: 6vh; border-radius: 50%; border: 0; padding: 0;
+  background: var(--ink); cursor: pointer; -webkit-appearance: none;
+  box-shadow: 0 .6vh 1.4vh rgba(0,0,0,.4), inset 0 0 0 .25vh rgba(244, 233, 208, .25);
 }
+/* A drawn X: two crossed bars, so no font glyph is needed */
+.np-sheet-close i, .np-sheet-close i:before { position: absolute; left: 50%; top: 50%; width: 2.6vh; height: .32vh; margin: -.16vh 0 0 -1.3vh; border-radius: .16vh; background: var(--paper-lt); }
+.np-sheet-close i { -webkit-transform: rotate(45deg); transform: rotate(45deg); }
+.np-sheet-close i:before { content: ""; left: 0; top: 0; margin: 0; -webkit-transform: rotate(90deg); transform: rotate(90deg); }
 
 .np-debug {
   position: fixed; right: 1vh; top: 1vh; z-index: 40; width: 46vh; max-height: 60vh; overflow: auto;
