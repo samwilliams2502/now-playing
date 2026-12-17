@@ -11,8 +11,8 @@ It's self-hosted: you deploy your own copy to Cloudflare's free plan in a couple
 | Liner notes | Synced lyrics |
 |---|---|
 | ![The NOTES card: label, catalogue number, producer, studio and personnel](docs/screenshots/notes.jpg) | ![The LYRICS card following the record line by line](docs/screenshots/lyrics.jpg) |
-| **Switched off** | **The Listening Log** |
-| ![Standby screen with the power knob and the full key bank](docs/screenshots/switch-on.jpg) | ![The Listening Log with plays per day and top artists](docs/screenshots/log.jpg) |
+| **Standby, with the INPUT and SPEED switches** | **The Listening Log** |
+| ![Standby: drop the needle, with the INPUT selector, SPEED switch and DISPLAY keys](docs/screenshots/standby.jpg) | ![The Listening Log with plays per day and top artists](docs/screenshots/log.jpg) |
 
 *The band, album and lyrics in these screenshots are made up for the demo. Real cover art replaces the plain "High Fidelity" house sleeve when Shazam has it.*
 
@@ -24,14 +24,14 @@ It's self-hosted: you deploy your own copy to Cloudflare's free plan in a couple
 - **Hands-free.** It spots the gap between tracks by the change in level (vinyl is never truly silent, so it's relative, not a fixed threshold), and identifies each track once, with retries at different points in the song.
 - **Gapless too.** With no gap to hear (a mix, a live album, a streaming app), it uses the song's length to check again just after the track should end, so the next one still gets picked up.
 - **On-device fingerprinting.** The iPad turns 12 s of audio into a Shazam fingerprint in WebAssembly. Only the fingerprint leaves the device, never the audio (unless you switch on the AudioTag fallback).
-- **The display.** Sleeve with cover art, spinning record with a printed label, a tonearm you can lift and drop, a VU meter on the live mic level, SIGNAL / SEARCH / LOCKED lamps, a tuning-dial clock that marks every play today, and a labelled key bank.
+- **The display.** Sleeve with cover art, spinning record with a printed label, a tonearm you can lift and drop, a VU meter on the live mic level, SIGNAL / SEARCH / LOCKED lamps, a tuning-dial clock that marks every play today, and a DISPLAY key bank.
 - **Listening Log.** Plays, hours on the platter, plays per day, and top artists, albums and tracks for 7 days, 30 days or all time. Delete a wrong entry with one tap.
 - **Liner notes and lyrics.** **NOTES** shows the back of the sleeve: credits, label, studio and personnel from MusicBrainz, and the album's story from Wikipedia. **LYRICS** shows the words from LRCLIB, synced line by line where available. Both are looked up once and cached.
-- **Manual controls.** **SEEK**, a tap on the record, or dropping the tonearm identifies now. Lifting the arm pauses listening. See [The controls](#the-controls).
+- **Hands-on when you want.** Tap the record or drop the tonearm to identify now; lift the arm to pause. A 33/45 switch spins the record at the right speed and puts a 7" single on the platter. See [The controls](#the-controls).
 - **Second screen.** Any other device can mirror what's playing, down to an iPad 4 on iOS 10.
 - **Free to run.** One Cloudflare Worker and one SQLite Durable Object, both on the free plan and created automatically on deploy.
 - **Optional AudioTag fallback** for tracks Shazam can't find.
-- **Optional Spotify source.** Flip the SOURCE switch to SPOTIFY and the display follows what your Spotify account is playing, exactly and instantly, with lyrics synced to Spotify's own position. No mic needed.
+- **Optional Spotify source.** Set INPUT to SPOTIFY and the display follows what your Spotify account is playing, exactly and instantly, with lyrics synced to Spotify's own position. No mic needed.
 
 ## Deploy
 
@@ -89,18 +89,17 @@ Open `https://<your-worker>/screen.html` on the other device, add it to the Home
 
 ## The controls
 
-The panel along the bottom, left to right: VU meter, lamps, tuning-dial clock, then the TUNING and DISPLAY keys (see the "Switched off" screenshot above).
-
-| Control | What it does |
-|---|---|
-| Tap anywhere (power knob) | Switches on and opens the mic. iOS asks for permission the first time |
-| **SEEK** (TUNING) | Identify the track now. Blinks while it's searching. Listener only, not on the second screen |
-| Tap the record | Same as SEEK |
-| Drop the tonearm onto the record | Resume listening and identify now |
-| Lift the tonearm off the record | Pause listening. The mic stays open, so iOS doesn't ask for permission again |
-| **NOTES** (DISPLAY) | Opens the card on the liner notes. Press again to close |
-| **LYRICS** (DISPLAY) | Opens the card on the lyrics. **EARLIER** / **LATER** shift the timing by ½ s if the lines run ahead or behind |
-| **LOG** (DISPLAY) | Opens the Listening Log |
+| Control | Where | What it does |
+|---|---|---|
+| Tap anywhere (power knob) | Middle of the screen | Switches on and opens the mic. iOS asks for permission the first time |
+| Tap the record | Turntable | Identify the track now. The SEARCH lamp blinks while it works |
+| Drop the tonearm onto the record | Turntable | Resume listening and identify now |
+| Lift the tonearm off the record | Turntable | Pause listening. The mic stays open, so iOS doesn't ask for permission again |
+| **SPEED 33 / 45** | Under the tonearm | Spin rate and label. 45 shows a 7" single with a 45 adapter |
+| **INPUT MIC / SPOTIFY** | Top right (listener only) | Where the track comes from. See [Spotify source](#optional-spotify-source) |
+| **NOTES** | DISPLAY keys | Opens the card on the liner notes. Press again to close |
+| **LYRICS** | DISPLAY keys | Opens the card on the lyrics. **EARLIER** / **LATER** shift the timing by ½ s if the lines run ahead or behind |
+| **LOG** | DISPLAY keys | Opens the Listening Log |
 
 The lamps: **SIGNAL** means it hears music, **SEARCH** means it's identifying, and **LOCKED** means the track on screen is confirmed. The dial is a clock: the red needle is the time, and a marker on the scale shows each play today.
 
@@ -148,7 +147,7 @@ Secrets survive redeploys. Delete the secret to switch it off.
 
 ## Optional: Spotify source
 
-The SOURCE switch on the turntable plinth picks where the track comes from: **MIC** (listen and fingerprint, the default) or **SPOTIFY** (ask Spotify what your account is playing). In Spotify mode the mic isn't used, the track and position are exact, and plays are logged and shown on the second screen just like heard ones.
+The INPUT selector at the top right of the listener picks where the track comes from: **MIC** (listen and fingerprint, the default) or **SPOTIFY** (ask Spotify what your account is playing). In Spotify mode the mic isn't used, the track and position are exact, and plays are logged and shown on the second screen just like heard ones.
 
 You need **Spotify Premium**: since February 2026 Spotify only lets Premium accounts own a development-mode app (up to 5 users, which is plenty for one household). It's free otherwise.
 
