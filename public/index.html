@@ -17,6 +17,7 @@
 <title>Now Playing</title>
 <link rel="stylesheet" href="css/np.css?v=5">
 <link rel="stylesheet" href="css/notes.css?v=1">
+<link rel="stylesheet" href="css/lyrics.css?v=1">
 </head>
 <body>
 <div id="np" class="np"></div>
@@ -33,6 +34,7 @@
 <script src="js/display.js?v=4"></script>
 <script src="js/panes.js?v=1"></script>
 <script src="js/notes.js?v=1"></script>
+<script src="js/lyrics.js?v=1"></script>
 <script src="js/wav.js?v=1"></script>
 <script>
   // Plain script: catches errors even if the module never runs.
@@ -41,6 +43,6 @@
     if (!window.__nplog) document.getElementById("powerMsg").textContent = "The app didn't start. This browser may be too old for the listener: try screen.html instead.";
   }, 8000);
 </script>
-<script type="module" src="js/listener.js?v=3"></script>
+<script type="module" src="js/listener.js?v=4"></script>
 </body>
 </html>

@@ -23,7 +23,7 @@ It's self-hosted: you deploy your own copy to Cloudflare's free plan in a couple
 - **On-device fingerprinting.** The iPad turns 12 s of audio into a Shazam fingerprint in WebAssembly. Only the fingerprint leaves the device, never the audio (unless you switch on the AudioTag fallback).
 - **The display.** Sleeve with cover art, spinning record with a printed label, a tonearm that drops and lifts, VU meter on the live mic level, status lamps, and a tuning-dial clock that marks every play today.
 - **Listening Log.** Plays, hours on the platter, plays per day, and top artists, albums and tracks for 7 days, 30 days or all time. Delete a wrong entry with one tap.
-- **Liner notes.** Press **SLEEVE** for the back of the sleeve: credits, label, studio and personnel from MusicBrainz, and the album's story from Wikipedia. Fetched once per album and cached.
+- **Liner notes and lyrics.** Press **SLEEVE** for the back of the sleeve: credits, label, studio and personnel from MusicBrainz, the album's story from Wikipedia, and lyrics from LRCLIB, synced line by line where available. Looked up once and cached.
 - **Manual controls.** Tap the record, swipe the tonearm onto it, or press **SEEK** to identify now. Swipe the arm off to go to standby.
 - **Second screen.** Any other device can mirror what's playing, down to an iPad 4 on iOS 10.
 - **Free to run.** One Cloudflare Worker and one SQLite Durable Object, both on the free plan and created automatically on deploy.
@@ -129,9 +129,15 @@ Works out of the box, no key needed. The Worker looks the album up on MusicBrain
 
 Both services ask clients to identify themselves. The Worker sends a generic `User-Agent`. To add a contact, set a Worker variable `NOTES_CONTACT` to a URL or address (e.g. your fork's GitHub URL). Use something you're happy to share with those services.
 
+## Lyrics
+
+Also works with no key. The Worker asks [LRCLIB](https://lrclib.net), a free, community-run lyrics database, once per track and caches the answer for 30 days (1 day if nothing was found), capped at 120 lookups an hour. Synced lyrics follow the record line by line; otherwise the plain text is shown.
+
+Lyrics are copyrighted by their writers and publishers. This project doesn't include or host any lyrics. It shows what LRCLIB returns, on your own screen, for your own listening.
+
 ## Privacy and limits
 
-- Your play log lives in your own Cloudflare account. Nothing is sent anywhere except fingerprints to Shazam, artist and album names to MusicBrainz and Wikipedia for liner notes, and, if you switch it on, clips to AudioTag.
+- Your play log lives in your own Cloudflare account. Nothing is sent anywhere except fingerprints to Shazam, artist, album and track names to MusicBrainz and Wikipedia for liner notes and to LRCLIB for lyrics, and, if you switch it on, clips to AudioTag.
 - **There's no login.** The API refuses calls from other websites, but that's a browser check, not a password: anyone who knows your URL can open your Listening Log and could send requests to your Worker with a script. Don't post your URL publicly. The Shazam and AudioTag caps above limit how much anyone could use it.
 - The free Workers plan allows 100,000 requests a day. A second screen polling every 6 s uses about 14,400, so you're well inside it.
 

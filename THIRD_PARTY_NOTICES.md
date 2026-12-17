@@ -25,9 +25,10 @@ Under the OFL the fonts may be bundled with software but not sold on their own. 
 
 ## Data shown at runtime
 
-Not shipped in this repo, but fetched by your Worker for liner notes:
+Not shipped in this repo, but fetched by your Worker for liner notes and lyrics:
 
 - **MusicBrainz** metadata, CC0. https://musicbrainz.org
+- **LRCLIB** lyrics, fetched for display only and not stored beyond a 30-day cache. Lyrics remain the copyright of their owners. https://lrclib.net
 - **Wikipedia** article text, CC BY-SA 4.0. The app credits the article title and licence under the text. https://en.wikipedia.org
 
 ## Trademarks
