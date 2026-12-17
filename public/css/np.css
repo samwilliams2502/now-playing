@@ -267,7 +267,6 @@ body { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent;
 .np-key.lit { background: linear-gradient(180deg, #e9e5dc 0%, #d2cec4 62%, #aeaa9f 100%); color: #2a180d; }
 .np-key.lit i { background: radial-gradient(circle at 40% 35%, #fff1c4 0%, #ffbf3a 35%, #d06a10 100%); box-shadow: 0 0 1vh .25vh rgba(255, 170, 40, .8); }
 .np-key.blink i { -webkit-animation: np-blink 1.1s steps(2, start) infinite; animation: np-blink 1.1s steps(2, start) infinite; }
-.np-badge { position: absolute; right: 2.2vh; top: .9vh; }
 
 /* ---------- overlays ---------- */
 .np-power {

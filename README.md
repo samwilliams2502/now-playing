@@ -8,11 +8,13 @@ It's self-hosted: you deploy your own copy to Cloudflare's free plan in a couple
 
 ![The display while a record plays](docs/screenshots/playing.jpg)
 
-| Switched off | The Listening Log |
+| Liner notes | Synced lyrics |
 |---|---|
-| ![Standby screen with the power knob](docs/screenshots/switch-on.jpg) | ![The Listening Log with plays per day and top artists](docs/screenshots/log.jpg) |
+| ![The NOTES card: label, catalogue number, producer, studio and personnel](docs/screenshots/notes.jpg) | ![The LYRICS card following the record line by line](docs/screenshots/lyrics.jpg) |
+| **Standby, with the INPUT and SPEED switches** | **The Listening Log** |
+| ![Standby: drop the needle, with the INPUT selector, SPEED switch and DISPLAY keys](docs/screenshots/standby.jpg) | ![The Listening Log with plays per day and top artists](docs/screenshots/log.jpg) |
 
-*Screenshots are from a local test run with canned tracks. With no cover art the sleeve falls back to the plain "High Fidelity" sleeve shown here.*
+*The band, album and lyrics in these screenshots are made up for the demo. Real cover art replaces the plain "High Fidelity" house sleeve when Shazam has it.*
 
 > [!WARNING]
 > **Unofficial API, personal use only.** Track recognition uses Shazam's private, undocumented API, reached with an open-source re-implementation of its fingerprint. Apple doesn't offer this publicly, using it is likely against Shazam's terms, and it can break or be blocked at any time without notice. This project is not affiliated with or endorsed by Apple or Shazam. Run your own copy for your own listening. Don't run it as a public service, don't resell it, and don't point other people's devices at your relay. You use it at your own risk.
@@ -20,15 +22,16 @@ It's self-hosted: you deploy your own copy to Cloudflare's free plan in a couple
 ## Features
 
 - **Hands-free.** It spots the gap between tracks by the change in level (vinyl is never truly silent, so it's relative, not a fixed threshold), and identifies each track once, with retries at different points in the song.
+- **Gapless too.** With no gap to hear (a mix, a live album, a streaming app), it uses the song's length to check again just after the track should end, so the next one still gets picked up.
 - **On-device fingerprinting.** The iPad turns 12 s of audio into a Shazam fingerprint in WebAssembly. Only the fingerprint leaves the device, never the audio (unless you switch on the AudioTag fallback).
-- **The display.** Sleeve with cover art, spinning record with a printed label, a tonearm that drops and lifts, VU meter on the live mic level, status lamps, and a tuning-dial clock that marks every play today.
+- **The display.** Sleeve with cover art, spinning record with a printed label, a tonearm you can lift and drop, a VU meter on the live mic level, SIGNAL / SEARCH / LOCKED lamps, a tuning-dial clock that marks every play today, and a DISPLAY key bank.
 - **Listening Log.** Plays, hours on the platter, plays per day, and top artists, albums and tracks for 7 days, 30 days or all time. Delete a wrong entry with one tap.
-- **Liner notes and lyrics.** Press **NOTES** or **LYRICS** on the panel for the back of the sleeve: credits, label, studio and personnel from MusicBrainz, the album's story from Wikipedia, and lyrics from LRCLIB, synced line by line where available. Looked up once and cached.
-- **Manual controls.** Tap the record, swipe the tonearm onto it, or press **SEEK** to identify now. Swipe the arm off to pause listening (the mic stays open, so iOS never asks for permission again); swing it back on to listen and identify.
+- **Liner notes and lyrics.** **NOTES** shows the back of the sleeve: credits, label, studio and personnel from MusicBrainz, and the album's story from Wikipedia. **LYRICS** shows the words from LRCLIB, synced line by line where available. Both are looked up once and cached.
+- **Hands-on when you want.** Tap the record or drop the tonearm to identify now; lift the arm to pause. A 33/45 switch spins the record at the right speed and puts a 7" single on the platter. See [The controls](#the-controls).
 - **Second screen.** Any other device can mirror what's playing, down to an iPad 4 on iOS 10.
 - **Free to run.** One Cloudflare Worker and one SQLite Durable Object, both on the free plan and created automatically on deploy.
 - **Optional AudioTag fallback** for tracks Shazam can't find.
-- **Optional Spotify source.** Flip the SOURCE switch to SPOTIFY and the display follows what your Spotify account is playing, exactly and instantly, with lyrics synced to Spotify's own position. No mic needed.
+- **Optional Spotify source.** Set INPUT to SPOTIFY and the display follows what your Spotify account is playing, exactly and instantly, with lyrics synced to Spotify's own position. No mic needed.
 
 ## Deploy
 
@@ -84,6 +87,22 @@ Point the iPad's mic at the speakers, not the turntable. A normal listening volu
 
 Open `https://<your-worker>/screen.html` on the other device, add it to the Home Screen, open it and tap once. It checks for the current track every 6 s. Set Auto-Lock to Never. This page is plain ES5, so it runs on an iPad 4.
 
+## The controls
+
+| Control | Where | What it does |
+|---|---|---|
+| Tap anywhere (power knob) | Middle of the screen | Switches on and opens the mic. iOS asks for permission the first time |
+| Tap the record | Turntable | Identify the track now. The SEARCH lamp blinks while it works |
+| Drop the tonearm onto the record | Turntable | Resume listening and identify now |
+| Lift the tonearm off the record | Turntable | Pause listening. The mic stays open, so iOS doesn't ask for permission again |
+| **SPEED 33 / 45** | Under the tonearm | Spin rate and label. 45 shows a 7" single with a 45 adapter |
+| **INPUT MIC / SPOTIFY** | Top right (listener only) | Where the track comes from. See [Spotify source](#optional-spotify-source) |
+| **NOTES** | DISPLAY keys | Opens the card on the liner notes. Press again to close |
+| **LYRICS** | DISPLAY keys | Opens the card on the lyrics. **EARLIER** / **LATER** shift the timing by ½ s if the lines run ahead or behind |
+| **LOG** | DISPLAY keys | Opens the Listening Log |
+
+The lamps: **SIGNAL** means it hears music, **SEARCH** means it's identifying, and **LOCKED** means the track on screen is confirmed. The dial is a clock: the red needle is the time, and a marker on the scale shows each play today.
+
 ## How it works
 
 ```
@@ -95,12 +114,13 @@ second screen / log page  ◄──────────── /api/now, /api
 ```
 
 - **Gap detection** (`public/js/detector.js`) compares the mic level to the recent music level. A drop of 11 dB for 1.1 s is a gap, music coming back is a new track, and 22 s of quiet is the end of the side. From standby it starts when the level jumps or starts moving like music, so a record that's already playing is caught too.
-- **Identification** (`public/js/listener.js`). 13 s into a track it fingerprints the last 12 s. No match: it tries again 38 s and 75 s in, then AudioTag if you've switched it on, then shows "Unidentified pressing". A long track gets re-checked every 5 minutes to catch gapless changes. A quiet passage that looks like a gap just causes an extra check: the Worker sees it's the same track and doesn't log it twice.
+- **Identification** (`public/js/listener.js`). 13 s into a track it fingerprints the last 12 s. No match: it tries again 38 s and 75 s in, then AudioTag if you've switched it on, then shows "Unidentified pressing". A quiet passage that looks like a gap just causes an extra check: the Worker sees it's the same track and doesn't log it twice.
+- **Gapless changes.** Shazam says how far into the song the clip was, and Shazam or LRCLIB give its length, so the listener knows when the song should end. It checks 13 s after that, confirms 15 s later, then every 90 s while it's still the same song. Without a known length it re-checks every 4 minutes.
 - **The Worker** (`src/worker.js`) serves `public/` and a small API. It sends fingerprints to Shazam, logs plays from Shazam's own answer (so nothing can write made-up tracks into the log), keeps "now playing" for the second screen, and caps Shazam at 90 calls an hour. The log is also mirrored in the listener's local storage as a backup.
 
 ## Tuning
 
-Add these to the listener's URL, e.g. `/?debug=1&gapdb=9`.
+Add these to the listener's URL, e.g. `/?debug=1&gapdb=9`. `lrcoffset` also works on `/screen.html`.
 
 | Option | Default | What it does |
 |---|---|---|
@@ -108,7 +128,8 @@ Add these to the listener's URL, e.g. `/?debug=1&gapdb=9`.
 | `gapdb` | 11 | How far (dB) below the music a gap has to drop. Lower it if gaps are missed, raise it if quiet passages count as gaps |
 | `gapsec` | 1.1 | How long (s) a gap has to last |
 | `idlesec` | 22 | Quiet this long (s) means the side is over and it goes to standby |
-| `recheck` | 300 | Seconds between re-checks of a long track |
+| `recheck` | 240 | Seconds between re-checks of a track whose length isn't known |
+| `lrcoffset` | 0 | Shifts all synced lyrics by this many seconds (e.g. `-1.5` if your deck always runs late) |
 | `nosleep=0` | on | Turns off the hidden looping video that helps keep the screen awake |
 
 ## Optional: AudioTag fallback
@@ -126,7 +147,7 @@ Secrets survive redeploys. Delete the secret to switch it off.
 
 ## Optional: Spotify source
 
-The SOURCE switch on the turntable plinth picks where the track comes from: **MIC** (listen and fingerprint, the default) or **SPOTIFY** (ask Spotify what your account is playing). In Spotify mode the mic isn't used, the track and position are exact, and plays are logged and shown on the second screen just like heard ones.
+The INPUT selector at the top right of the listener picks where the track comes from: **MIC** (listen and fingerprint, the default) or **SPOTIFY** (ask Spotify what your account is playing). In Spotify mode the mic isn't used, the track and position are exact, and plays are logged and shown on the second screen just like heard ones.
 
 You need **Spotify Premium**: since February 2026 Spotify only lets Premium accounts own a development-mode app (up to 5 users, which is plenty for one household). It's free otherwise.
 
@@ -182,6 +203,10 @@ Add `SPOTIFY_CLIENT_ID=anything` too and the SPOTIFY source uses a pretend Spoti
 Browser support is deliberately old: `listener.js` must run on Safari 14 (no top-level `await`, no class fields, no `??=`), and `display.js`, `stats.js` and `screen.html` must stay ES5 for iOS 10. The CSS avoids flex `gap`, grid and `clamp()` for the same reason.
 
 If you update shazamio-core, run the new `.wasm` through `wasm-opt --signext-lowering` (binaryen) or it won't load on Safari 14.0.
+
+## Changes
+
+See [CHANGELOG.md](CHANGELOG.md).
 
 ## Credits and licence
 
