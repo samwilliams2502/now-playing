@@ -1,0 +1,31 @@
+{{Short description|1998 single by Massive Attack}}
+{{Infobox song
+| name       = Teardrop
+| type       = single
+| artist     = [[Massive Attack]]
+| album      = [[Mezzanine (album)|Mezzanine]]
+| b-side     = Euro Zero Zero
+| released   = {{start date|1998|4|27|df=y}}
+| recorded   = 1997
+| studio     = Massive Attack, Christchurch ([[Bristol]], England)
+| genre      = [[Trip hop]]
+| length     = 5:31
+| label      = 
+* Circa
+* [[Virgin Records|Virgin]]
+| songwriter = 
+* [[Robert Del Naja]]
+* [[Elizabeth Fraser]]
+* [[Daddy G|Grantley Marshall]]
+* [[Andrew Vowles]]
+| producer   = 
+* [[Neil Davidge]]
+* Massive Attack
+| module     = {{Audio sample
+| type       = single
+| description = A sample of Massive Attack's "Teardrop".
+}}
+{{External music video
+| {{YouTube|u7K72X4eo_s|"Teardrop"}}
+}}
+}}

@@ -6,7 +6,7 @@
 //   GET  /api/now         what's playing (the iPad 4 second screen polls this)
 //   GET  /api/plays       the play log, for the stats page
 //   POST /api/plays/delete  remove a wrong entry from the log
-//   GET  /api/notes       liner notes for an album (MusicBrainz + Wikipedia), cached per album
+//   GET  /api/notes       liner notes: Wikipedia album/song/artist articles (MusicBrainz fallback), cached
 //   GET  /api/lyrics      ?artist=&title=&album= -> LRCLIB lyrics (synced, plain or instrumental), cached
 //   GET  /api/config      which optional features are switched on
 //   GET  /api/spotify/login     start the Spotify login (PKCE) -> accounts.spotify.com
@@ -23,7 +23,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { validate, askShazam, summarise } from "../lib/shazam.js";
 import { askAudioTag, checkWav } from "../lib/audiotag.js";
-import { buildNotes, albumKey } from "../lib/notes.js";
+import { buildAlbum, buildPart, albumKey, songKey, artistKey, NOTES_VERSION } from "../lib/notes.js";
 import { checkQuery, findLyrics } from "../lib/lyrics.js";
 import * as spotify from "../lib/spotify.js";
 
@@ -34,34 +34,63 @@ const STATES = ["idle", "identifying", "unknown"];
 const LIMITS = {
   shazam: { perHour: 90 },
   audiotag: { perHour: 15, perDay: 60 },
-  notes: { perHour: 40, perDay: 300 },
+  notes: { perHour: 60, perDay: 600 },
   lyrics: { perHour: 120 },
 };
 
 // Liner notes: found -> keep for 180 days; nothing found -> try again after 7 days;
 // a lookup that errored part-way -> try again after an hour.
+// The album, the song and the artist are cached separately ("a2|", "s2|", "r2|" rows), so a
+// new song from an album that's already been looked up only costs the song's own lookup.
 const NOTES_TTL = { found: 180 * 86400000, none: 7 * 86400000, partial: 3600000 };
+
+function fresh(row) {
+  if (!row || !row.data || row.data.v !== NOTES_VERSION) return false;
+  const d = row.data;
+  const ttl = d.partial ? NOTES_TTL.partial : d.found ? NOTES_TTL.found : NOTES_TTL.none;
+  return Date.now() - row.t < ttl;
+}
 
 async function handleNotes(url, env, db) {
   const q = (k) => (url.searchParams.get(k) || "").trim().slice(0, 200);
-  const artist = q("artist"), album = q("album");
-  if (!artist || !album) return json({ error: "artist and album required" }, 400);
-  const key = albumKey(artist, album);
-  const cached = await db.getNotes(key);
-  if (cached) {
-    const ttl = cached.data.partial ? NOTES_TTL.partial : cached.data.found ? NOTES_TTL.found : NOTES_TTL.none;
-    if (Date.now() - cached.t < ttl) return json({ key, cached: true, notes: cached.data });
+  const artist = q("artist"), album = q("album"), title = q("title");
+  if (!artist || (!album && !title)) return json({ error: "artist and album or title required" }, 400);
+  const parts = [
+    { name: "album", key: "a2|" + albumKey(artist, album), want: !!album, build: () => buildAlbum({ artist, album }, env) },
+    { name: "song", key: "s2|" + songKey(artist, title), want: !!title, build: () => buildPart("song", title, artist, env) },
+    { name: "artist", key: "r2|" + artistKey(artist), want: true, build: () => buildPart("artist", artist, artist, env) },
+  ].filter((p) => p.want);
+  let stale = false, fromCache = true;
+  for (const p of parts) p.row = await db.getNotes(p.key);
+  const todo = parts.filter((p) => !fresh(p.row));
+  if (todo.length) {
+    const gate = await db.allow("notes");
+    if (!gate.ok) {
+      if (!parts.some((p) => p.row)) return json({ error: "rate limited", retryAfter: gate.retryAfter }, 429);
+      stale = true;
+    } else {
+      fromCache = false;
+      const built = await Promise.all(todo.map((p) => p.build()));
+      for (let i = 0; i < todo.length; i++) {
+        const p = todo[i], d = built[i];
+        // Don't let a failed refresh replace good notes.
+        if (d.partial && p.row && p.row.data && p.row.data.found && !d.found) { stale = true; continue; }
+        await db.putNotes(p.key, d);
+        p.row = { t: Date.now(), data: d };
+      }
+    }
   }
-  const gate = await db.allow("notes");
-  if (!gate.ok) {
-    if (cached) return json({ key, cached: true, stale: true, notes: cached.data });
-    return json({ error: "rate limited", retryAfter: gate.retryAfter }, 429);
-  }
-  const notes = await buildNotes({ artist, album }, env);
-  // Don't let a failed refresh replace good notes.
-  if (notes.partial && cached && cached.data.found && !notes.found) return json({ key, cached: true, stale: true, notes: cached.data });
-  await db.putNotes(key, notes);
-  return json({ key, cached: false, notes });
+  const get = (name) => {
+    const p = parts.find((x) => x.name === name);
+    return p && p.row && p.row.data && p.row.data.v === NOTES_VERSION ? p.row.data : null;
+  };
+  const a = get("album"), s = get("song"), r = get("artist");
+  const notes = a ? { ...a } : { v: NOTES_VERSION, found: false, artist, album: "", genres: [], producers: [], engineers: [], studios: [], personnel: [], wiki: null, mb: null };
+  notes.song = s && s.page ? s.page : null;
+  notes.artistInfo = r && r.page ? r.page : null;
+  notes.found = !!(notes.found || notes.song || notes.artistInfo);
+  notes.partial = parts.some((p) => !p.row || (p.row.data && p.row.data.partial));
+  return json({ key: parts.map((p) => p.key).join(" "), cached: fromCache, stale, notes });
 }
 
 function json(obj, status = 200, extra = {}) {
