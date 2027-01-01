@@ -42,6 +42,13 @@
 .ln-story p:first-child:first-letter {
   float: left; font-weight: 900; font-size: 5.6vh; line-height: .85; margin: .5vh 1vh 0 0; color: var(--rust);
 }
+/* The song's and the artist's own articles, under the album's. */
+.ln-sec { border-top: .22vh solid var(--ink); margin-top: 2.4vh; padding-top: 1.8vh; }
+.ln-sech { font-family: "NP Panel", sans-serif; font-size: 1vh; letter-spacing: .32em; text-transform: uppercase; color: var(--rust); margin-bottom: .8vh; }
+.ln-sub { font-family: "NP Display", Georgia, serif; font-weight: 900; font-size: 3vh; line-height: 1.05; margin: 0 0 1.4vh; }
+.ln-sec .ln-credits { margin-bottom: 1.2vh; }
+.ln-story-sub { border-top: 0; padding-top: 0; font-size: 1.8vh; }
+.ln-story-sub p:first-child:first-letter { float: none; font-size: inherit; line-height: inherit; margin: 0; color: inherit; font-weight: inherit; }
 .ln-note { font-size: 1.7vh; color: var(--ink-soft); font-style: italic; border-top: .12vh solid rgba(42, 24, 13, .35); padding-top: 1.6vh; }
 .ln-src { margin-top: 2vh; font-family: "NP Panel", sans-serif; font-size: .95vh; letter-spacing: .18em; color: var(--ink-soft); opacity: .8; line-height: 1.7; text-transform: uppercase; }
 .ln-empty { position: absolute; left: 0; right: 0; top: 40%; text-align: center; padding: 0 4vh; color: var(--ink-soft); }
@@ -55,4 +62,5 @@
   .ln-title { font-size: 3.8vh; }
   .ln-personnel ul { font-size: 1.45vh; }
   .ln-story { font-size: 1.7vh; }
+  .ln-story-sub { font-size: 1.6vh; }
 }

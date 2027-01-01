@@ -19,7 +19,7 @@ First public release.
 - Second screen page for old devices, down to iOS 10.
 
 ### Extras
-- Liner notes from MusicBrainz and Wikipedia, cached per album.
+- Liner notes from Wikipedia (the album, the song and the artist), with MusicBrainz credits as a fallback, cached per album.
 - Synced lyrics from LRCLIB, cached per track, with EARLIER / LATER timing nudges.
 - The Listening Log: plays, hours, plays per day, top artists, albums and tracks.
 

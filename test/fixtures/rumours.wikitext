@@ -1,0 +1,52 @@
+{{About|the album by Fleetwood Mac|other uses|Rumors}}
+{{Featured article}}
+{{Short description|1977 studio album by Fleetwood Mac}}
+{{Infobox album
+| name = Rumours
+| type = studio
+| artist = [[Fleetwood Mac]]
+| cover = FMacRumours.PNG
+| alt = Mostly cream album cover with black-and-white image of tall, bearded gentleman holding a snow globe. It is captioned "FLEETWOOD MAC" and "RUMOURS" below it.
+| released = {{start date|1977|2|4|df=yes}}
+| recorded = February–August 1976
+| studio = *[[Criteria Studios|Criteria]] (Miami)
+*[[Record Plant]] ([[Sausalito, California|Sausalito]] and Los Angeles)
+*[[Wally Heider Studios#Background|Wally Heider's Studio 3]] (Hollywood)
+*[[Boulevard Recording | Producer's Workshop]]
+*[[Sound City Studios]]
+| genre = * [[Pop rock]]
+* [[soft rock]]
+| length = 39:03
+| label = [[Warner Bros. Records|Warner Bros.]]
+| producer = * Fleetwood Mac
+* [[Ken Caillat]]
+* [[Richard Dashut]]
+| prev_title = [[Fleetwood Mac (1975 album)|Fleetwood Mac]]
+| misc = {{Singles
+ | name = Rumours
+ | single1 = [[Go Your Own Way]]
+ | single1date = {{Start date|df=y|1976|12}}
+}}
+}}
+'''''Rumours''''' is the eleventh studio album by the British-American [[rock music|rock]] band [[Fleetwood Mac]], released on 4 February 1977.<ref>{{cite web |url=https://example.org/ |title=X | work=Y}}</ref>
+
+==Personnel==
+Adapted from the album's liner notes.<ref name=dvda/><ref>{{Cite AV media notes |last=[[Fleetwood Mac]] |title=Rumours |year=1977}}</ref>
+
+'''Fleetwood Mac'''
+* [[Lindsey Buckingham]] – guitars, vocals, percussion (on "Second Hand News" and "You Make Loving Fun")
+* [[Stevie Nicks]] – vocals
+* [[Christine McVie]] – keyboards, synthesizer, vocals, [[vibraphone]] (on "Dreams")
+* [[John McVie]] – bass guitar
+* [[Mick Fleetwood]] – drums, percussion, [[electric harpsichord]] (on "Gold Dust Woman")
+
+{{col-begin}}
+{{col-2}}
+'''Production'''
+* Fleetwood Mac – producers
+* [[Ken Caillat]]; [[Richard Dashut]] – producers, [[Audio engineer|engineers]]
+* Chris Morris – assistant engineer
+{{col-end}}
+
+==Charts==
+* Not a person – should not appear

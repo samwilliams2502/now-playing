@@ -1,0 +1,18 @@
+{{Short description|English trip hop group}}
+{{Infobox musical artist
+| name = Massive Attack
+| background = group_or_band
+| alias = Massive{{efn|The group was temporarily known simply as "Massive" in 1991 (for the release of "[[Unfinished Sympathy]]") due to the [[Gulf War]].<ref>{{cite news|title=Cool Appeal of Massive Attack}}</ref>}}
+| origin = [[Bristol]], England
+| years_active = 1988–present
+| genre = <!-- Do not add unsourced genres -->{{hlist|[[Trip hop]]|[[Electronic music|electronic]]}}
+| label = {{hlist|Wild Bunch|Circa|[[Virgin Records|Virgin]]|[[PIAS Recordings|PIAS]]}}
+| website = [http://www.massiveattack.co.uk/ massiveattack.co.uk]
+| current_members = {{plainlist|
+* [[Robert Del Naja|3D]]<ref name="signs">{{cite web | url=https://example.org | title=x }}</ref>
+* [[Daddy G]]}}
+| past_members = {{plainlist|
+* [[Tricky (musician)|Tricky]]
+* [[Andrew Vowles|Mushroom]]
+}}
+}}
